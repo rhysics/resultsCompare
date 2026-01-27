@@ -45,14 +45,18 @@ def plot_vertical_comparison(
     output: str,
     collaboration: str | None = None,
     layout: str | None = None,
+    x_min: float | None = None,
+    x_max: float | None = None,
 ):
     results = data["results"]
     theory = data.get("theory", [])
     meta = data.get("metadata", {})
     plot_cfg = data.get("plot", {})
 
-    x_min = plot_cfg["x_min"]
-    x_max = plot_cfg["x_max"]
+    if x_min is None:
+        x_min = plot_cfg["x_min"]
+    if x_max is None:
+        x_max = plot_cfg["x_max"]
     if layout is None:
         layout = plot_cfg.get("layout", "right")
 
@@ -182,8 +186,8 @@ def plot_vertical_comparison(
     # --------------------------------------------------
     group_seps, subgroup_seps = compute_separators(ordered_results)
 
-    for y in subgroup_seps:
-        ax.axhline(y=y, color="gray", lw=0.8, alpha=0.4)
+    # for y in subgroup_seps:
+    #     ax.axhline(y=y, color="gray", lw=0.8, alpha=0.4)
 
     for y in group_seps:
         ax.axhline(y=y, color="gray", lw=1.2, ls="--", alpha=0.6)

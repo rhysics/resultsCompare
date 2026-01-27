@@ -3,6 +3,8 @@ import sys
 import os
 
 from resultsComp.io.json_writer import write_empty_results_file
+from resultsComp.io.json_loader import load_results_json
+from resultsComp.plotting.vertical import plot_vertical_comparison
 
 
 def main() -> None:
@@ -17,34 +19,88 @@ def main() -> None:
     )
 
     # --------------------------------------------------
-    # new_results command
+    # new_results
     # --------------------------------------------------
     new_parser = subparsers.add_parser(
         "new_results",
         help="Create a template results JSON file"
     )
-
     new_parser.add_argument(
         "--json_file",
         required=True,
-        help="Output JSON filename (e.g. my_results.json)"
+        help="Output JSON filename"
+    )
+
+    # --------------------------------------------------
+    # plot
+    # --------------------------------------------------
+    plot_parser = subparsers.add_parser(
+        "plot",
+        help="Create a vertical comparison plot from a results JSON"
+    )
+
+    plot_parser.add_argument(
+        "json_file",
+        help="Input results JSON file"
+    )
+
+    plot_parser.add_argument(
+        "--output",
+        "-o",
+        default="comparison.pdf",
+        help="Output plot filename (default: comparison.pdf)"
+    )
+
+    plot_parser.add_argument(
+        "--collaboration",
+        "--collab",
+        choices=["plothist", "CMS", "ATLAS", "LHCb", "ALICE", "DUNE"],
+        help="Apply mplhep collaboration style"
+    )
+
+    plot_parser.add_argument(
+        "--layout",
+        choices=["right", "below", "outside", "outside_below"],
+        help="Override layout mode from JSON"
+    )
+
+    plot_parser.add_argument(
+        "--xmin",
+        type=float,
+        help="Override x-axis minimum"
+    )
+
+    plot_parser.add_argument(
+        "--xmax",
+        type=float,
+        help="Override x-axis maximum"
     )
 
     args = parser.parse_args()
 
     # --------------------------------------------------
-    # Command dispatch
+    # Dispatch
     # --------------------------------------------------
-    
-    
     if args.command == "new_results":
         if os.path.exists(args.json_file):
-            print(f"Error: {args.json_file} already exists. Refusing to overwrite.")
+            print(f"Error: {args.json_file} already exists.")
             sys.exit(1)
 
         write_empty_results_file(args.json_file)
         print(f"Template results file written to: {args.json_file}")
+
+    elif args.command == "plot":
+        data = load_results_json(args.json_file)
+
+        plot_vertical_comparison(
+            data=data,
+            output=args.output,
+            collaboration=args.collaboration,
+            layout=args.layout,
+            x_min=args.xmin,
+            x_max=args.xmax,
+        )
+
     else:
-        # This should never happen, but keeps mypy happy
         parser.print_help()
         sys.exit(1)

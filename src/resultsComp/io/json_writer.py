@@ -13,6 +13,11 @@ def write_empty_results_file(filename: str) -> None:
             "units": "",
             "description": "Short description of the comparison"
         },
+        "plot": {
+            "layout": "right",
+            "group_order": [],
+            "subgroup_order": []
+        },
         "results": [
             {
                 "name": "Example result",
@@ -48,12 +53,7 @@ def write_empty_results_file(filename: str) -> None:
                     "label_position": "inside"
                 }
             }
-        ],
-        "plot": {
-            "layout": "right",
-            "group_order": [],
-            "subgroup_order": []
-        }
+        ]
     }
 
     with open(filename, "w") as f:

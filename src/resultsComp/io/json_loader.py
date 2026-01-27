@@ -88,6 +88,7 @@ def load_results_json(path: str) -> Dict[str, Any]:
                     "value": t.value,
                     "err_plus": err["plus"],
                     "err_minus": err["minus"],
+                    "source": t.source,
                     "style": t.style.model_dump() if t.style else {},
                 }
             )

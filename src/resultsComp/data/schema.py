@@ -55,6 +55,7 @@ class TheoryEntry(BaseModel):
     name: str
     value: float
     uncertainties: Uncertainties
+    source: Optional[str] = None
     style: Optional[Style] = None
 
 

@@ -9,10 +9,16 @@ except ImportError:
     HAS_MPLHEP = False
 
 
+# --------------------------------------------------
+# Helpers
+# --------------------------------------------------
+def format_value(val, err_minus, err_plus):
+    if abs(err_plus - err_minus) < 1e-12:
+        return f"{val:.5f} ± {err_plus:.5f}"
+    return rf"${val:.5f}^{{+{err_plus:.5f}}}_{{-{err_minus:.5f}}}$"
+
+
 def compute_separators(results):
-    """
-    Compute y positions for group and subgroup separators.
-    """
     group_seps = []
     subgroup_seps = []
 
@@ -31,44 +37,46 @@ def compute_separators(results):
     return group_seps, subgroup_seps
 
 
-def plot_vertical_comparison(data: dict, output: str, collaboration: str | None = None):
-    """
-    Create a vertical comparison plot from normalized results dict.
-
-    Args:
-        data (dict): Output from load_results_json()
-        output (str): Filename for saved plot
-        collaboration (str, optional): One of
-            'plothist', 'CMS', 'ATLAS', 'LHCb', 'ALICE', 'DUNE'.
-            If provided, applies mplhep style and adds a collaboration label.
-    """
+# --------------------------------------------------
+# Main plotting function
+# --------------------------------------------------
+def plot_vertical_comparison(
+    data: dict,
+    output: str,
+    collaboration: str | None = None,
+    layout: str | None = None,
+):
     results = data["results"]
     theory = data.get("theory", [])
     meta = data.get("metadata", {})
     plot_cfg = data.get("plot", {})
 
-    x_min = plot_cfg.get("x_min")
-    x_max = plot_cfg.get("x_max")
-    layout = plot_cfg.get("layout", "right")
+    x_min = plot_cfg["x_min"]
+    x_max = plot_cfg["x_max"]
+    if layout is None:
+        layout = plot_cfg.get("layout", "right")
 
     # --------------------------------------------------
-    # mplhep style and label
+    # mplhep style + label
     # --------------------------------------------------
     if collaboration and HAS_MPLHEP:
-        coll_upper = collaboration.upper()
-        if coll_upper in ["CMS", "ATLAS", "LHCb", "ALICE", "DUNE", "PLOTHIST"]:
-            hep.style.use(coll_upper)
-            # Add the collaboration label
-            # label_x = 0.02 if coll_upper != "LHCb" else 0.1  # tweak position for LHCb
-            hep.cms.label(ax=None, data=False, lumi=None, loc=0)
-        else:
-            raise ValueError(
-                f"Unknown collaboration: {collaboration}. "
-                "Supported: plothist, CMS, ATLAS, LHCb, ALICE, DUNE."
-            )
+        coll = collaboration.upper()
+        hep.style.use(coll)
 
     n = len(results)
     fig, ax = plt.subplots(figsize=(8, 0.5 * n + 1))
+
+    if collaboration and HAS_MPLHEP:
+        if coll == "CMS":
+            hep.cms.label(ax=ax, data=False)
+        elif coll == "ATLAS":
+            hep.atlas.label(ax=ax, data=False)
+        elif coll == "LHCb":
+            hep.lhcb.label(ax=ax)
+        elif coll == "ALICE":
+            hep.alice.label(ax=ax)
+        elif coll == "DUNE":
+            hep.text(0.02, 0.96, "DUNE", transform=ax.transAxes, fontsize=14)
 
     # --------------------------------------------------
     # Axes setup
@@ -95,13 +103,9 @@ def plot_vertical_comparison(data: dict, output: str, collaboration: str | None 
         alpha = style.get("alpha", 0.3)
 
         ax.axvspan(x0, x1, color=color, alpha=alpha)
-
-        label_y = n - 0.4
-        label_x = t["value"]
-
         ax.text(
-            label_x,
-            label_y,
+            t["value"],
+            n - 0.4,
             t["name"],
             ha="center",
             va="bottom",
@@ -110,22 +114,30 @@ def plot_vertical_comparison(data: dict, output: str, collaboration: str | None 
         )
 
     # --------------------------------------------------
-    # Results (top to bottom)
+    # Results
     # --------------------------------------------------
-    for y, r in enumerate(reversed(results)):
+    x_range = x_max - x_min
+    label_offset = 0.01 * x_range
+    value_offset = 0.005 * x_range
+    outside_offset = 0.02 * x_range
+
+    ordered_results = list(reversed(results))
+
+    for y, r in enumerate(ordered_results):
         x = r["value"]
-        err = [[r["err_minus"]], [r["err_plus"]]]
+        err_minus = r["err_minus"]
+        err_plus = r["err_plus"]
 
         style = r.get("style", {})
         color = style.get("color", "black")
         marker = style.get("marker", "o")
 
-        fillstyle = "full" if r["is_published"] else "none"
+        fillstyle = "full" if r.get("is_published", True) else "none"
 
         ax.errorbar(
             x,
             y,
-            xerr=err,
+            xerr=[[err_minus], [err_plus]],
             fmt=marker,
             color=color,
             markersize=7,
@@ -133,31 +145,42 @@ def plot_vertical_comparison(data: dict, output: str, collaboration: str | None 
             fillstyle=fillstyle,
         )
 
-        # Labels
+        label = r["name"]
+        value_text = format_value(x, err_minus, err_plus)
+
         if layout == "right":
-            ax.text(
-                x_min + 0.01 * (x_max - x_min),
-                y,
-                r["name"],
-                ha="left",
-                va="center",
-                fontsize=13,
-                fontweight="bold",
-            )
+            ax.text(x_min + label_offset, y, label,
+                    ha="left", va="center", fontsize=13, fontweight="bold")
+            ax.text(x_max - value_offset, y, value_text,
+                    ha="right", va="center", fontsize=13)
 
-            ax.text(
-                x_max - 0.01 * (x_max - x_min),
-                y,
-                f"{x:.5f} ± {max(r['err_plus'], r['err_minus']):.5f}",
-                ha="right",
-                va="center",
-                fontsize=13,
+        elif layout == "below":
+            ax.text(x_min + label_offset, y + 0.1, label,
+                    ha="left", va="center", fontsize=13, fontweight="bold")
+            ax.text(x_min + label_offset + 0.02 * x_range, y - 0.15,
+                    value_text, ha="left", va="top", fontsize=13)
+
+        elif layout == "outside":
+            ax.text(x_min - outside_offset, y, label,
+                    ha="right", va="center", fontsize=14, fontweight="bold")
+            ax.text(x_max + outside_offset, y, value_text,
+                    ha="left", va="center", fontsize=14)
+
+        elif layout == "outside_below":
+            ax.text(x_min - outside_offset, y + 0.1, label,
+                    ha="right", va="center", fontsize=13, fontweight="bold")
+            ax.text(x_min - outside_offset, y - 0.2,
+                    value_text, ha="right", va="top", fontsize=13)
+
+        else:
+            raise ValueError(
+                "layout must be one of: right, below, outside, outside_below"
             )
 
     # --------------------------------------------------
-    # Group & subgroup separators
+    # Group / subgroup separators
     # --------------------------------------------------
-    group_seps, subgroup_seps = compute_separators(list(reversed(results)))
+    group_seps, subgroup_seps = compute_separators(ordered_results)
 
     for y in subgroup_seps:
         ax.axhline(y=y, color="gray", lw=0.8, alpha=0.4)
@@ -168,4 +191,5 @@ def plot_vertical_comparison(data: dict, output: str, collaboration: str | None 
     fig.tight_layout()
     plt.savefig(output)
     plt.close()
+
     print(f"Vertical comparison plot saved to: {output}")

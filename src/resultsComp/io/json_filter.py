@@ -33,9 +33,7 @@ def filter_results_json(
         filtered_results.append(r)
 
     if not filtered_results:
-        raise ValueError(
-            f"No results matched group={group!r}, subgroup={subgroup!r}"
-        )
+        raise ValueError(f"No results matched group={group!r}, subgroup={subgroup!r}")
 
     output_data = {
         "metadata": data.get("metadata", {}),

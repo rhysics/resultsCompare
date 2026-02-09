@@ -4,6 +4,7 @@ from matplotlib.ticker import AutoMinorLocator
 
 try:
     import mplhep as hep
+
     HAS_MPLHEP = True
 except ImportError:
     HAS_MPLHEP = False
@@ -153,28 +154,80 @@ def plot_vertical_comparison(
         value_text = format_value(x, err_minus, err_plus)
 
         if layout == "right":
-            ax.text(x_min + label_offset, y, label,
-                    ha="left", va="center", fontsize=13, fontweight="bold")
-            ax.text(x_max - value_offset, y, value_text,
-                    ha="right", va="center", fontsize=13)
+            ax.text(
+                x_min + label_offset,
+                y,
+                label,
+                ha="left",
+                va="center",
+                fontsize=13,
+                fontweight="bold",
+            )
+            ax.text(
+                x_max - value_offset,
+                y,
+                value_text,
+                ha="right",
+                va="center",
+                fontsize=13,
+            )
 
         elif layout == "below":
-            ax.text(x_min + label_offset, y + 0.1, label,
-                    ha="left", va="center", fontsize=13, fontweight="bold")
-            ax.text(x_min + label_offset + 0.02 * x_range, y - 0.15,
-                    value_text, ha="left", va="top", fontsize=13)
+            ax.text(
+                x_min + label_offset,
+                y + 0.1,
+                label,
+                ha="left",
+                va="center",
+                fontsize=13,
+                fontweight="bold",
+            )
+            ax.text(
+                x_min + label_offset + 0.02 * x_range,
+                y - 0.15,
+                value_text,
+                ha="left",
+                va="top",
+                fontsize=13,
+            )
 
         elif layout == "outside":
-            ax.text(x_min - outside_offset, y, label,
-                    ha="right", va="center", fontsize=14, fontweight="bold")
-            ax.text(x_max + outside_offset, y, value_text,
-                    ha="left", va="center", fontsize=14)
+            ax.text(
+                x_min - outside_offset,
+                y,
+                label,
+                ha="right",
+                va="center",
+                fontsize=14,
+                fontweight="bold",
+            )
+            ax.text(
+                x_max + outside_offset,
+                y,
+                value_text,
+                ha="left",
+                va="center",
+                fontsize=14,
+            )
 
         elif layout == "outside_below":
-            ax.text(x_min - outside_offset, y + 0.1, label,
-                    ha="right", va="center", fontsize=13, fontweight="bold")
-            ax.text(x_min - outside_offset, y - 0.2,
-                    value_text, ha="right", va="top", fontsize=13)
+            ax.text(
+                x_min - outside_offset,
+                y + 0.1,
+                label,
+                ha="right",
+                va="center",
+                fontsize=13,
+                fontweight="bold",
+            )
+            ax.text(
+                x_min - outside_offset,
+                y - 0.2,
+                value_text,
+                ha="right",
+                va="top",
+                fontsize=13,
+            )
 
         else:
             raise ValueError(

@@ -5,6 +5,7 @@ from pydantic import BaseModel, field_validator
 # Uncertainty models
 # -----------------------------
 
+
 class AsymmetricError(BaseModel):
     plus: float
     minus: float
@@ -23,6 +24,7 @@ class Uncertainties(BaseModel):
 # Style models
 # -----------------------------
 
+
 class Style(BaseModel):
     color: Optional[str] = None
     marker: Optional[str] = None
@@ -34,6 +36,7 @@ class Style(BaseModel):
 # -----------------------------
 # Core data models
 # -----------------------------
+
 
 class ResultEntry(BaseModel):
     name: str

@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from resultsComp.data.schema import (
+from resultsCompare.data.schema import (
     AsymmetricError,
     Metadata,
     PlotConfig,

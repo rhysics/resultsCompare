@@ -2,8 +2,8 @@ import json
 
 import pytest
 
-from resultsComp.io.json_filter import filter_results_json
-from resultsComp.io.json_loader import load_results_json
+from resultsCompare.io.json_filter import filter_results_json
+from resultsCompare.io.json_loader import load_results_json
 
 
 def names(data):

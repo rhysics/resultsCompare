@@ -1,4 +1,4 @@
-# src/resultsComp/io/json_writer.py
+# src/resultsCompare/io/json_writer.py
 
 import json
 

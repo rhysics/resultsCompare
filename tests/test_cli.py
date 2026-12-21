@@ -3,12 +3,12 @@ import sys
 
 import pytest
 
-from resultsComp import cli
-from resultsComp.plotting.vertical import COLLABORATIONS, LAYOUTS
+from resultsCompare import cli
+from resultsCompare.plotting.vertical import COLLABORATIONS, LAYOUTS
 
 
 def run(monkeypatch, *args):
-    monkeypatch.setattr(sys, "argv", ["resultsComp", *args])
+    monkeypatch.setattr(sys, "argv", ["resultsCompare", *args])
     cli.main()
 
 

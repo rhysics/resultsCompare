@@ -2,10 +2,10 @@ import argparse
 import os
 import sys
 
-from resultsComp.io.json_filter import filter_results_json
-from resultsComp.io.json_loader import load_results_json
-from resultsComp.io.json_writer import write_empty_results_file
-from resultsComp.plotting.vertical import (
+from resultsCompare.io.json_filter import filter_results_json
+from resultsCompare.io.json_loader import load_results_json
+from resultsCompare.io.json_writer import write_empty_results_file
+from resultsCompare.plotting.vertical import (
     COLLABORATIONS,
     LAYOUTS,
     plot_vertical_comparison,
@@ -14,7 +14,7 @@ from resultsComp.plotting.vertical import (
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="resultsComp",
+        prog="resultsCompare",
         description="Create vertical comparison plots for experimental results",
     )
 

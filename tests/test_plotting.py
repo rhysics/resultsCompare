@@ -1,8 +1,8 @@
 import matplotlib.pyplot as plt
 import pytest
 
-from resultsComp.io.json_loader import load_results_json
-from resultsComp.plotting import vertical
+from resultsCompare.io.json_loader import load_results_json
+from resultsCompare.plotting import vertical
 
 
 @pytest.fixture

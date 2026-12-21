@@ -1,7 +1,7 @@
 import json
 from typing import Optional
 
-from resultsComp.io.json_loader import read_results_file
+from resultsCompare.io.json_loader import read_results_file
 
 
 def filter_results_json(

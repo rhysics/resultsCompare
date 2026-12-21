@@ -6,7 +6,7 @@ import pytest
 
 matplotlib.use("Agg")
 
-from resultsComp.io.json_writer import write_empty_results_file  # noqa: E402
+from resultsCompare.io.json_writer import write_empty_results_file  # noqa: E402
 
 
 @pytest.fixture

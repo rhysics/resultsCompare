@@ -27,7 +27,12 @@ AXES_FRACTION = 0.775  # share of the figure width taken by the axes
 PAD = 0.012  # gap between text and axes edge, in axes fraction
 GAP = 0.025  # minimum gap between data and text, in axes fraction
 SOURCES_PER_LINE = 3
-PULL_WIDTH = 2.0  # inches
+PULL_WIDTH = 2.0  # inches, at the default figure width
+BASE_FONT = 13.0  # size of names and values; other sizes are relative to it
+# Journal column widths: inches, and the font size that goes with each
+COLUMNS = {"single": (3.5, 8.0), "double": (7.0, 10.0)}
+TIGHT_PAD = 0.1  # inches that savefig(bbox_inches="tight") adds on each side
+NARROW = 'too narrow for the text: try layout "below" or a smaller font_size'
 # Colors for theory bands that set none, used when there are several
 THEORY_COLORS = ("tab:green", "tab:purple", "tab:orange", "tab:cyan", "tab:pink")
 
@@ -132,6 +137,15 @@ def _energy_label(com: Union[float, str, None], lumi: Optional[float]) -> str:
     return " ".join(parts)
 
 
+def figure_size(cfg: dict) -> Tuple[Optional[float], float]:
+    """The requested width in inches, if any, and the font scale."""
+    width, font = cfg.get("width"), cfg.get("font_size")
+    if isinstance(width, str):
+        width, column_font = COLUMNS[width]
+        font = font or column_font
+    return width, (font or BASE_FONT) / BASE_FONT
+
+
 def build_rows(results: List[dict], headings: bool) -> List[Tuple[str, Any]]:
     """
     The rows of the plot from bottom to top: ("result", result) and, if headings
@@ -177,11 +191,10 @@ def _wants_breakdown(r: dict, cfg: dict) -> bool:
     return bool(cfg.get("show_breakdown")) if own is None else own
 
 
-def _draw_limit(ax, y: float, r: dict, length: float, color: str) -> None:
+def _draw_limit(ax, y: float, r: dict, end: float, color: str, s: float) -> None:
     """A bar at the limit with an arrow towards the allowed values."""
     x = r["value"]
-    end = x - length if r["limit"] == "upper" else x + length
-    ax.plot([x, x], [y - 0.2, y + 0.2], color=color, lw=3, zorder=3)
+    ax.plot([x, x], [y - 0.2, y + 0.2], color=color, lw=3 * s, zorder=3)
     ax.annotate(
         "",
         xy=(end, y),
@@ -191,10 +204,10 @@ def _draw_limit(ax, y: float, r: dict, length: float, color: str) -> None:
             "color": color,
             # An open head marks unpublished results, like the open markers
             "fc": color if r.get("is_published", True) else "white",
-            "lw": 2.5,
+            "lw": 2.5 * s,
             "shrinkA": 0,
             "shrinkB": 0,
-            "mutation_scale": 16,
+            "mutation_scale": 16 * s,
         },
         zorder=3,
     )
@@ -204,13 +217,15 @@ def _draw_limit(ax, y: float, r: dict, length: float, color: str) -> None:
 Line = Tuple[str, Dict[str, Any]]
 
 
-def _row_columns(r: dict, layout: str, cfg: dict) -> Tuple[List[Line], List[Line]]:
+def _row_columns(
+    r: dict, layout: str, cfg: dict, scale: float
+) -> Tuple[List[Line], List[Line]]:
     """
     The lines of text of one result, as a left and a right column. The "below"
     layouts put everything in the left column.
     """
-    name: Line = (r["name"], {"fontsize": 13, "fontweight": "bold"})
-    small = {"fontsize": 9, "color": "dimgray"}
+    name: Line = (r["name"], {"fontsize": 13 * scale, "fontweight": "bold"})
+    small = {"fontsize": 9 * scale, "color": "dimgray"}
     source = r.get("source") if cfg.get("show_source") else None
 
     breakdown: List[str] = []
@@ -224,13 +239,13 @@ def _row_columns(r: dict, layout: str, cfg: dict) -> Tuple[List[Line], List[Line
             precision=cfg.get("precision"),
             sources=r.get("sources") if _wants_breakdown(r, cfg) else None,
         )
-    values: List[Line] = [(value, {"fontsize": 13})]
-    values += [(line, {"fontsize": 9}) for line in breakdown]
+    values: List[Line] = [(value, {"fontsize": 13 * scale})]
+    values += [(line, {"fontsize": 9 * scale}) for line in breakdown]
     sources: List[Line] = [(source, small)] if source else []
 
     if layout in ("right", "outside"):
         return [name] + sources, values
-    values[0] = (value, {"fontsize": 12})
+    values[0] = (value, {"fontsize": 12 * scale})
     return [name] + values + sources, []
 
 
@@ -330,7 +345,9 @@ def _legend_handle(t: dict, color: str):
     return Patch(color=color, alpha=style.get("alpha", 0.3), lw=0)
 
 
-def _draw_theory_legend(ax, theory: list, colors: list, cfg: dict) -> None:
+def _draw_theory_legend(
+    ax, theory: list, colors: list, cfg: dict, scale: float, ncol: int
+):
     labels = []
     for t in theory:
         value, _ = format_value(
@@ -342,14 +359,14 @@ def _draw_theory_legend(ax, theory: list, colors: list, cfg: dict) -> None:
     ax.figure.canvas.draw()
     bottom = ax.xaxis.label.get_window_extent().y0
     y = ax.transAxes.inverted().transform((0, bottom))[1]
-    ax.legend(
+    return ax.legend(
         [_legend_handle(t, c) for t, c in zip(theory, colors)],
         labels,
         loc="upper center",
         bbox_to_anchor=(0.5, y - 0.02),
-        ncol=min(2, len(theory)),
+        ncol=ncol,
         frameon=False,
-        fontsize=11,
+        fontsize=11 * scale,
     )
 
 
@@ -428,7 +445,7 @@ def compute_pull(r: dict, reference: dict, include_reference: bool) -> Optional[
     return difference / error if error > 0 else None
 
 
-def _draw_pulls(pull_ax, rows: list, data: dict, cfg: dict) -> None:
+def _draw_pulls(pull_ax, rows: list, data: dict, cfg: dict, s: float) -> None:
     reference, own_name = _find_reference(data, cfg)
     highlight = cfg.get("highlight_color", "gold")
     largest = 0.0
@@ -456,7 +473,7 @@ def _draw_pulls(pull_ax, rows: list, data: dict, cfg: dict) -> None:
             y,
             marker=style.get("marker", "o"),
             color=style.get("color", "black"),
-            markersize=7,
+            markersize=7 * s,
             fillstyle="full" if r.get("is_published", True) else "none",
             ls="none",
             zorder=3,
@@ -467,8 +484,8 @@ def _draw_pulls(pull_ax, rows: list, data: dict, cfg: dict) -> None:
     pull_ax.xaxis.set_major_locator(MaxNLocator(nbins=5, integer=True))
     pull_ax.set_yticks([])
     pull_ax.tick_params(axis="y", which="both", left=False, right=False)
-    pull_ax.tick_params(axis="x", which="both", labelsize=11)
-    pull_ax.set_xlabel(r"Pull [$\sigma$]", fontsize=14)
+    pull_ax.tick_params(axis="x", which="both", labelsize=11 * s)
+    pull_ax.set_xlabel(r"Pull [$\sigma$]", fontsize=14 * s)
 
 
 def _raise_clear_of(ax, label, obstacles: list) -> None:
@@ -501,6 +518,9 @@ def plot_vertical_comparison(
     experiment: Optional[str] = None,
     pull: Optional[bool] = None,
     pull_reference: Union[float, str, None] = None,
+    width: Union[float, str, None] = None,
+    font_size: Optional[float] = None,
+    log_x: Optional[bool] = None,
 ) -> None:
     """
     Plot the results in `data` (as returned by load_results_json) to `output`.
@@ -519,6 +539,9 @@ def plot_vertical_comparison(
         "experiment": experiment,
         "pull": pull,
         "pull_reference": pull_reference,
+        "width": width,
+        "font_size": font_size,
+        "log_x": log_x,
     }
     cfg.update({k: v for k, v in overrides.items() if v is not None})
 
@@ -555,6 +578,11 @@ def render(
     x_min, x_max = cfg.get("x_min"), cfg.get("x_max")
     if x_min is not None and x_max is not None and x_min >= x_max:
         raise ValueError("x_min must be smaller than x_max")
+    if cfg.get("log_x"):
+        given = [x for x in (x_min, x_max) if x is not None]
+        values = [i["value"] for i in data["results"] + data.get("theory", [])]
+        if any(x <= 0 for x in given + values):
+            raise ValueError("a log x-axis needs values and limits above zero")
     if cfg.get("pull"):
         _find_reference(data, cfg)  # fail before anything is drawn
         if ax is not None and pull_ax is None:
@@ -584,6 +612,8 @@ def _draw(
     results = [item for kind, item in rows if kind == "result"]
     n = len(rows)
     groups = cfg.get("groups") or {}
+    width, s = figure_size(cfg)
+    log_x = cfg.get("log_x", False)
 
     legend = bool(theory) and cfg.get("theory_legend", False)
     inside_labels = 0
@@ -599,24 +629,24 @@ def _draw(
     y_top = n - 0.5 + margin + headroom
 
     columns = [
-        _row_columns(item, layout, cfg) if kind == "result" else None
+        _row_columns(item, layout, cfg, s) if kind == "result" else None
         for kind, item in rows
     ]
     tallest = max(
         sum(map(_line_height, lines)) for c in columns if c is not None for lines in c
     )
     base = 0.65 if layout in ("below", "outside_below") else 0.5
-    row_height = max(base, tallest / 72 + 0.14)
+    row_height = cfg.get("row_height") or max(base * s, tallest / 72 + 0.14 * s)
 
     owns_figure = ax is None
     if owns_figure:
-        height = row_height * (y_top - y_bottom) + 1.4
-        fig, ax = plt.subplots(figsize=(FIG_WIDTH, height))
+        height = row_height * (y_top - y_bottom) + 1.4 * s
+        fig, ax = plt.subplots(figsize=(width or FIG_WIDTH, height))
         fig.subplots_adjust(
             left=0.125,
             right=0.125 + AXES_FRACTION,
-            bottom=0.9 / height,
-            top=1 - 0.5 / height,
+            bottom=0.9 * s / height,
+            top=1 - 0.5 * s / height,
         )
     else:
         fig = ax.figure
@@ -628,7 +658,7 @@ def _draw(
     ax.set_ylim(y_bottom, y_top)
     ax.set_yticks([])
     ax.tick_params(axis="y", which="both", left=False, right=False)
-    ax.tick_params(axis="x", which="both", labelsize=11)
+    ax.tick_params(axis="x", which="both", labelsize=11 * s)
 
     # --------------------------------------------------
     # Result text (placed first: its size sets the limits)
@@ -647,7 +677,7 @@ def _draw(
             transform=blended_transform_factory(ax.transAxes, ax.transData),
             ha=ha,
             va="center",
-            fontsize=13,
+            fontsize=13 * s,
             fontweight="bold",
             fontstyle="italic",
             color=group.get("color") or "black",
@@ -661,17 +691,33 @@ def _draw(
         widths = [t.get_window_extent().width for t, s in texts if s == side]
         return max(widths, default=0.0)
 
+    pull_width = PULL_WIDTH * (width or FIG_WIDTH) / FIG_WIDTH  # inches
+    if owns_figure and width:
+        # Give the axes whatever the text and panels outside it leave over
+        left_in = right_in = TIGHT_PAD
+        if layout in ("outside", "outside_below"):
+            left_in += widest("left") / fig.dpi + PAD * width
+        if layout == "outside":
+            right_in += widest("right") / fig.dpi + PAD * width
+        if cfg.get("pull"):
+            right_in += 0.2 + pull_width
+        axes_in = width - left_in - right_in
+        if axes_in < 0.3 * width:
+            warnings.warn(NARROW, stacklevel=4)
+            axes_in = 0.3 * width
+        fig.subplots_adjust(left=left_in / width, right=(left_in + axes_in) / width)
+
     if layout in ("right", "below"):
         axes_px = ax.get_window_extent().width
         left_px, right_px = widest("left"), widest("right")
         # Keep at least 40% of the axes for the data
         needed_px = (left_px + right_px) / 0.6
         if needed_px > axes_px:
-            if owns_figure:
+            if owns_figure and not width:
                 fig.set_size_inches(FIG_WIDTH * needed_px / axes_px, height)
                 axes_px = needed_px
             else:
-                warnings.warn("the axes is too narrow for the text", stacklevel=4)
+                warnings.warn(NARROW, stacklevel=4)
                 left_px, right_px = (
                     px * axes_px / needed_px for px in (left_px, right_px)
                 )
@@ -682,36 +728,69 @@ def _draw(
     # --------------------------------------------------
     # Axis limits
     # --------------------------------------------------
+    # On a log axis, limits are worked out in decades
+    def to_axis(x: float) -> float:
+        return math.log10(x) if log_x else x
+
+    def from_axis(u: float) -> float:
+        return 10**u if log_x else u
+
     items = results + theory
-    lo = min(i["value"] - i["err_minus"] for i in items)
-    hi = max(i["value"] + i["err_plus"] for i in items)
+    # A bar reaching zero or below just runs off a log axis
+    lows = [
+        (
+            i["value"] - i["err_minus"]
+            if not log_x or i["value"] > i["err_minus"]
+            else i["value"] / 3
+        )
+        for i in items
+    ]
+    lo = to_axis(min(lows))
+    hi = to_axis(max(i["value"] + i["err_plus"] for i in items))
+
     # Limit arrows have no natural length: scale them to the spread of the data
-    arrow = 0.1 * (hi - lo) or 0.2 * abs(hi) or 1.0
+    fallback = 0.2 if log_x else 0.2 * abs(hi) or 1.0
+    arrow = 0.1 * (hi - lo) or fallback
     for r in results:
         if r.get("limit") == "upper":
-            lo = min(lo, r["value"] - arrow)
+            lo = min(lo, to_axis(r["value"]) - arrow)
         elif r.get("limit") == "lower":
-            hi = max(hi, r["value"] + arrow)
+            hi = max(hi, to_axis(r["value"]) + arrow)
+
     user_min, user_max = cfg.get("x_min"), cfg.get("x_max")
-    x_min, x_max = _auto_limits(lo, hi, left, right, user_min, user_max)
+    u_min, u_max = _auto_limits(
+        lo,
+        hi,
+        left,
+        right,
+        None if user_min is None else to_axis(user_min),
+        None if user_max is None else to_axis(user_max),
+    )
     if user_min is not None and user_max is not None:
-        arrow = 0.08 * (x_max - x_min)
+        arrow = 0.08 * (u_max - u_min)
+    x_min = user_min if user_min is not None else from_axis(u_min)
+    x_max = user_max if user_max is not None else from_axis(u_max)
 
     outside = [r["name"] for r in results if not x_min <= r["value"] <= x_max]
     if outside:
         warnings.warn(f"outside the x-axis range: {', '.join(outside)}", stacklevel=3)
 
-    ax.set_xlim(x_min, x_max)
-    if user_min is not None and user_max is not None:
-        ax.set_xticks(np.linspace(x_min, x_max, 3))
+    if log_x:
+        ax.set_xscale("log")
+        ax.set_xlim(x_min, x_max)
     else:
-        ax.xaxis.set_major_locator(MaxNLocator(nbins=4))
-    ax.xaxis.set_minor_locator(AutoMinorLocator())
+        ax.set_xlim(x_min, x_max)
+        if user_min is not None and user_max is not None:
+            ax.set_xticks(np.linspace(x_min, x_max, 3))
+        else:
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=4))
+        ax.xaxis.set_minor_locator(AutoMinorLocator())
 
     xlabel = meta.get("observable", "")
     if meta.get("units"):
         xlabel = f"{xlabel} [{meta['units']}]".strip()
-    ax.set_xlabel(xlabel, fontsize=14)
+    ax.set_xlabel(xlabel, fontsize=14 * s)
+    ax.xaxis.get_offset_text().set_fontsize(11 * s)
 
     # --------------------------------------------------
     # Results
@@ -730,7 +809,9 @@ def _draw(
             ax.axhspan(y - 0.5, y + 0.5, color=highlight, alpha=0.2, lw=0, zorder=0)
 
         if r.get("limit"):
-            _draw_limit(ax, y, r, arrow, color)
+            step = -arrow if r["limit"] == "upper" else arrow
+            end = from_axis(to_axis(r["value"]) + step)
+            _draw_limit(ax, y, r, end, color, s)
             continue
 
         ax.errorbar(
@@ -739,8 +820,8 @@ def _draw(
             xerr=[[r["err_minus"]], [r["err_plus"]]],
             fmt=marker,
             color=color,
-            markersize=7,
-            linewidth=3,
+            markersize=7 * s,
+            linewidth=3 * s,
             fillstyle=fillstyle,
             zorder=3,
         )
@@ -755,8 +836,8 @@ def _draw(
                 fmt="none",
                 ecolor=color,
                 elinewidth=0,
-                capsize=6,
-                capthick=1.5,
+                capsize=6 * s,
+                capthick=1.5 * s,
                 zorder=3,
             )
 
@@ -787,7 +868,7 @@ def _draw(
             rlabel=_energy_label(cfg.get("com"), cfg.get("lumi")),
             loc=0,
             ax=ax,
-            fontsize=16,
+            fontsize=16 * s,
         )
         obstacles = [a for a in artists if a is not None and a.get_text()]
 
@@ -808,14 +889,17 @@ def _draw(
             transform=trans,
             ha="center",
             va="bottom",
-            fontsize=13,
+            fontsize=13 * s,
             color=color,
         )
         _raise_clear_of(ax, text, obstacles)
         obstacles.append(text)
 
     if legend:
-        _draw_theory_legend(ax, theory, colors, cfg)
+        ncol = min(2, len(theory))
+        artist = _draw_theory_legend(ax, theory, colors, cfg, s, ncol)
+        if width and artist.get_window_extent().width > width * fig.dpi:
+            _draw_theory_legend(ax, theory, colors, cfg, s, 1)
 
     # --------------------------------------------------
     # Pull panel
@@ -832,12 +916,12 @@ def _draw(
                 (
                     box.x1 + gap,
                     box.y0,
-                    PULL_WIDTH * fig.dpi / width_px,
+                    pull_width * fig.dpi / width_px,
                     box.height,
                 )
             )
         pull_ax.set_ylim(y_bottom, y_top)
-        _draw_pulls(pull_ax, rows, data, cfg)
+        _draw_pulls(pull_ax, rows, data, cfg, s)
         for sep in group_seps:
             pull_ax.axhline(y=sep, color="gray", lw=1.2, ls="--", alpha=0.6)
 

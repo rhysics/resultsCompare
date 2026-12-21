@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Figure size and fonts: `width` (`--width`), `font_size` (`--font-size`) and `row_height`.
+- Logarithmic x-axis, with `log_x` or `--logx`.
+- YAML files, for input, `new_results` and `filter`. `pyyaml` is a new dependency.
 - Upper and lower limits, using the `limit` and `cl` keys.
 - Any named uncertainty source next to `total`, and a per-result `show_breakdown`.
 - Group headings (`group_headings`) and per-group label, color and marker (`groups`).
@@ -20,6 +23,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Very small and very large numbers are written with a power of ten.
 - A breakdown is listed under the value and total, when there are at least two sources;
   `stat` and `syst` are no longer specifically required.
+
+### Fixed
+
+- CI could not set up Python 3.9 on the latest Ubuntu runner.
 
 ## [0.4.0] - 2026-12-21
 

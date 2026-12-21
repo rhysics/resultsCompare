@@ -47,7 +47,7 @@ def test_ordering(several, write_json, order, expected):
 )
 def test_bad_results_are_rejected(template, write_json, key, value):
     template["results"][0][key] = value
-    with pytest.raises(ValueError, match="Invalid results JSON"):
+    with pytest.raises(ValueError, match="Invalid results"):
         load_results_json(write_json(template))
 
 
@@ -56,7 +56,7 @@ def test_bad_results_are_rejected(template, write_json, key, value):
 )
 def test_bad_plot_config_is_rejected(template, write_json, plot):
     template["plot"] = plot
-    with pytest.raises(ValueError, match="Invalid results JSON"):
+    with pytest.raises(ValueError, match="Invalid results"):
         load_results_json(write_json(template))
 
 
@@ -105,7 +105,7 @@ def test_any_uncertainty_source_in_written_order(template, write_json):
 )
 def test_bad_limits_and_sources_are_rejected(template, write_json, entry):
     template["results"][0].update(entry)
-    with pytest.raises(ValueError, match="Invalid results JSON"):
+    with pytest.raises(ValueError, match="Invalid results"):
         load_results_json(write_json(template))
 
 

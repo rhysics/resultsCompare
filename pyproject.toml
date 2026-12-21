@@ -19,6 +19,7 @@ dependencies = [
   "matplotlib",
   "mplhep>=1.1",
   "pydantic>=2.0",
+  "pyyaml",
 ]
 
 classifiers = [
@@ -35,6 +36,7 @@ dev = [
   "black",
   "ruff",
   "mypy",
+  "types-PyYAML",
 ]
 
 [project.scripts]

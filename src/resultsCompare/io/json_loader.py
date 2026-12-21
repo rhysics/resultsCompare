@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple, Union
 
@@ -9,6 +8,7 @@ from resultsCompare.data.schema import (
     ResultEntry,
     ResultsFile,
 )
+from resultsCompare.io.files import read_data
 
 
 def _normalize_error(err) -> Optional[Dict[str, float]]:
@@ -24,7 +24,7 @@ def _normalize_error(err) -> Optional[Dict[str, float]]:
 
 def read_results_file(path: str) -> Tuple[Dict[str, Any], ResultsFile]:
     """
-    Read and validate a results JSON file.
+    Read and validate a results file, JSON or YAML.
 
     Returns both the file contents as written and the validated model.
     """
@@ -33,11 +33,7 @@ def read_results_file(path: str) -> Tuple[Dict[str, Any], ResultsFile]:
     if not file.exists():
         raise FileNotFoundError(f"Results file not found: {file}")
 
-    with open(file, encoding="utf-8") as f:
-        try:
-            raw = json.load(f)
-        except json.JSONDecodeError as e:
-            raise ValueError(f"{file} is not valid JSON: {e}") from e
+    raw = read_data(file)
 
     return raw, _validate(raw)
 
@@ -46,7 +42,7 @@ def _validate(raw: Any) -> ResultsFile:
     try:
         return ResultsFile.model_validate(raw)
     except ValueError as e:
-        raise ValueError(f"Invalid results JSON format:\n{e}") from e
+        raise ValueError(f"Invalid results format:\n{e}") from e
 
 
 def _sort_results(results: List[ResultEntry], plot: PlotConfig) -> List[ResultEntry]:

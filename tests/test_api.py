@@ -29,7 +29,7 @@ def test_path_source(several, write_json):
 
 
 def test_keyword_settings_are_validated(several):
-    with pytest.raises(ValueError, match="Invalid results JSON"):
+    with pytest.raises(ValueError, match="Invalid results"):
         plot_comparison(several, layuot="below")
 
 

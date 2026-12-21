@@ -46,6 +46,33 @@ resultsCompare plot my_results.json --collab ATLAS --simulation
 
 Run `resultsCompare plot --help` for the full list.
 
+## YAML and logarithmic axes
+
+```bash
+resultsCompare new_results --json_file my_results.yaml
+resultsCompare plot examples/example_limits.yaml -o limits.png
+```
+
+![Limits on a logarithmic axis](docs/example_log.png)
+
+On a log axis (`--logx` or `"log_x": true`) all values and limits must be above zero. An
+error bar that reaches zero runs off the left edge. `filter` can convert between the two
+formats, but it does not keep YAML comments.
+
+## Figure size for papers
+
+```bash
+resultsCompare plot examples/example_results.json --width single -o column.pdf
+resultsCompare plot examples/example_results.json --width 6 --font-size 9 -o custom.pdf
+```
+
+![Single-column figure](docs/example_single.png)
+
+`--width` is the width of the saved figure: a number of inches, `single` (3.5 in, 8 pt) or
+`double` (7 in, 10 pt). `--font-size` sets the size of names and values, and everything
+else scales with it. If the text does not fit, you get a warning. The `below` layout needs
+less width, and is the one to use for a single column with a pull panel.
+
 ## Several theory predictions
 
 Add as many entries to `theory` as you like. Those without a `color` get different ones,
@@ -94,10 +121,11 @@ With your own axes, their size is kept, and you get a warning if the text does n
 throughout, including the frame and ticks, create and save the figure inside
 `plt.style.context(mplhep.style.CMS)`.
 
-## JSON format
+## File format
 
-See [examples/example_results.json](examples/example_results.json). Its values are
-made up for demonstration. Unknown keys are rejected, so that typos don't pass unnoticed
+Files are JSON, or YAML if named `.yaml` or `.yml`. Both have the same structure.
+See [examples/example_results.json](examples/example_results.json), or the same plot in
+[YAML](examples/example_results.yaml). The values are made up for demonstration. Unknown keys are rejected, so that typos don't pass unnoticed
 (`metadata` is the exception).
 
 ### `results` (at least one)
@@ -168,6 +196,10 @@ Each entry needs `name`, `value` and `uncertainties.total`, and may have a `sour
 | `highlight_color` | `gold` | Color for "This Work"; `null` turns it off |
 | `experiment` | the collaboration | Any experiment name for the label |
 | `simulation`, `label`, `com`, `lumi` | off | Details of the experiment label |
+| `width` | 8 in, widened to fit | Inches, `single` or `double` column |
+| `font_size` | `13` | Size of names and values; the rest scales with it |
+| `row_height` | from the text | Height of a row in inches |
+| `log_x` | `false` | Logarithmic x-axis |
 | `theory_legend` | `false` | List theory bands in a legend instead of labelling them |
 | `pull` | `false` | Add a pull panel |
 | `pull_reference` | the only theory | A theory or result name, or a number |

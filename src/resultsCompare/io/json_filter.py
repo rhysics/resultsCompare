@@ -1,6 +1,6 @@
-import json
 from typing import Optional
 
+from resultsCompare.io.files import write_data
 from resultsCompare.io.json_loader import read_results_file
 
 
@@ -36,8 +36,7 @@ def filter_results_json(
     if not filtered:
         raise ValueError(f"No results matched group={group!r}, subgroup={subgroup!r}")
 
-    with open(output_file, "w", encoding="utf-8") as f:
-        json.dump({**data, "results": filtered}, f, indent=2, ensure_ascii=False)
+    write_data({**data, "results": filtered}, output_file)
 
     print(
         f"Wrote {len(filtered)} results to '{output_file}' "

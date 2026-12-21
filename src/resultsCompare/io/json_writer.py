@@ -1,6 +1,6 @@
 # src/resultsCompare/io/json_writer.py
 
-import json
+from resultsCompare.io.files import write_data
 
 
 def write_empty_results_file(filename: str) -> None:
@@ -44,5 +44,4 @@ def write_empty_results_file(filename: str) -> None:
         ],
     }
 
-    with open(filename, "w") as f:
-        json.dump(template, f, indent=2)
+    write_data(template, filename)

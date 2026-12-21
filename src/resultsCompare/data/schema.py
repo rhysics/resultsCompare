@@ -180,6 +180,12 @@ class PlotConfig(StrictModel):
     show_source: bool = False
     highlight_color: Optional[str] = "gold"
 
+    # Size. `width` is that of the saved figure: inches, "single" or "double" column
+    width: Optional[Union[Literal["single", "double"], float]] = None
+    font_size: Optional[float] = Field(default=None, gt=0)
+    row_height: Optional[float] = Field(default=None, gt=0)
+    log_x: bool = False
+
     # Identify theory bands in a legend under the plot instead of labelling them
     theory_legend: bool = False
 
@@ -197,6 +203,13 @@ class PlotConfig(StrictModel):
     lumi: Optional[float] = None
 
     _color = field_validator("highlight_color")(_check_color)
+
+    @field_validator("width")
+    @classmethod
+    def _positive_width(cls, width):
+        if isinstance(width, float) and width <= 0:
+            raise ValueError("width must be positive")
+        return width
 
     @model_validator(mode="after")
     def _limits_ordered(self):

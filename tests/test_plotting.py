@@ -174,3 +174,40 @@ def test_one_separator_per_group_boundary():
     for headings in (False, True):
         rows = vertical.build_rows(results, headings)
         assert len(vertical.compute_separators(rows)[0]) == 1
+
+
+def add_theories(data, count, **style):
+    base = data["theory"][0]
+    data["theory"] = [
+        {**base, "name": f"T{i}", "value": 1.0 + 0.001 * i, "style": dict(style)}
+        for i in range(count)
+    ]
+
+
+def test_several_theories_get_different_colors(several, draw):
+    add_theories(several, 3)
+    colors = {t.get_color() for t in draw().axes[0].texts if t.get_text()[0] == "T"}
+    assert len(colors) == 3
+
+
+@pytest.mark.parametrize("position", ["top", "inside"])
+def test_crowded_theory_labels_do_not_overlap(several, draw, position):
+    add_theories(several, 4, label_position=position)
+    ax = draw().axes[0]
+    boxes = [t.get_window_extent() for t in ax.texts if t.get_text()[0] == "T"]
+
+    assert not any(a.overlaps(b) for i, a in enumerate(boxes) for b in boxes[:i])
+    if position == "inside":
+        assert all(box.y1 <= ax.get_window_extent().y1 for box in boxes)
+
+
+def test_theory_legend_replaces_labels(several, draw):
+    add_theories(several, 3)
+    ax = draw(theory_legend=True).axes[0]
+    labels = [t.get_text() for t in ax.get_legend().get_texts()]
+
+    assert [label.split(":")[0] for label in labels] == ["T0", "T1", "T2"]
+    assert not any(t.get_text().startswith("T") for t in ax.texts)
+    ax.figure.canvas.draw()
+    gap = ax.xaxis.label.get_window_extent().y0 - ax.get_legend().get_window_extent().y1
+    assert 0 <= gap < 20

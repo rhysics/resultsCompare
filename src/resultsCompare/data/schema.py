@@ -180,6 +180,9 @@ class PlotConfig(StrictModel):
     show_source: bool = False
     highlight_color: Optional[str] = "gold"
 
+    # Identify theory bands in a legend under the plot instead of labelling them
+    theory_legend: bool = False
+
     # Panel showing each result's distance from a reference, in standard deviations
     pull: bool = False
     # A theory or result name, or a number; default: the only theory entry

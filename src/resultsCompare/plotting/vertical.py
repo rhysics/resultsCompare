@@ -5,6 +5,8 @@ from typing import Any, Dict, List, NamedTuple, Optional, Tuple, Union
 import matplotlib.pyplot as plt
 import mplhep as hep
 import numpy as np
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 from matplotlib.ticker import AutoMinorLocator, MaxNLocator
 from matplotlib.transforms import blended_transform_factory
 
@@ -26,6 +28,8 @@ PAD = 0.012  # gap between text and axes edge, in axes fraction
 GAP = 0.025  # minimum gap between data and text, in axes fraction
 SOURCES_PER_LINE = 3
 PULL_WIDTH = 2.0  # inches
+# Colors for theory bands that set none, used when there are several
+THEORY_COLORS = ("tab:green", "tab:purple", "tab:orange", "tab:cyan", "tab:pink")
 
 
 # --------------------------------------------------
@@ -271,12 +275,20 @@ def _row_texts(ax, y: float, columns, layout: str, row_inches: float) -> list:
     return texts
 
 
-def _draw_band(ax, t: dict) -> str:
+def _theory_colors(theory: list) -> List[str]:
+    """Each band's own color, or a default that tells several bands apart."""
+    return [
+        t.get("style", {}).get("color")
+        or (THEORY_COLORS[i % len(THEORY_COLORS)] if len(theory) > 1 else "gray")
+        for i, t in enumerate(theory)
+    ]
+
+
+def _draw_band(ax, t: dict, color: str) -> None:
     x0 = t["value"] - t["err_minus"]
     x1 = t["value"] + t["err_plus"]
 
     style = t.get("style", {})
-    color = style.get("color", "gray")
     band = style.get("band", "filled")
 
     if band == "hatched":
@@ -298,7 +310,47 @@ def _draw_band(ax, t: dict) -> str:
     else:
         ax.axvspan(x0, x1, color=color, alpha=style.get("alpha", 0.3), lw=0, zorder=1)
 
-    return color
+
+def _legend_handle(t: dict, color: str):
+    """A legend key drawn the same way as the band."""
+    style = t.get("style", {})
+    band = style.get("band", "filled")
+
+    if band == "hatched":
+        return Patch(
+            facecolor="none",
+            edgecolor=color,
+            hatch="////",
+            linewidth=0,
+            alpha=style.get("alpha", 0.8),
+        )
+    if band == "dotted":
+        alpha = style.get("alpha", 1.0)
+        return Line2D([], [], color=color, ls=":", lw=1.8, alpha=alpha)
+    return Patch(color=color, alpha=style.get("alpha", 0.3), lw=0)
+
+
+def _draw_theory_legend(ax, theory: list, colors: list, cfg: dict) -> None:
+    labels = []
+    for t in theory:
+        value, _ = format_value(
+            t["value"], t["err_minus"], t["err_plus"], cfg.get("precision")
+        )
+        labels.append(f"{t['name']}: {value}")
+
+    # Just below the x-axis label, which is only placed once the figure is drawn
+    ax.figure.canvas.draw()
+    bottom = ax.xaxis.label.get_window_extent().y0
+    y = ax.transAxes.inverted().transform((0, bottom))[1]
+    ax.legend(
+        [_legend_handle(t, c) for t, c in zip(theory, colors)],
+        labels,
+        loc="upper center",
+        bbox_to_anchor=(0.5, y - 0.02),
+        ncol=min(2, len(theory)),
+        frameon=False,
+        fontsize=11,
+    )
 
 
 def _auto_limits(
@@ -533,13 +585,18 @@ def _draw(
     n = len(rows)
     groups = cfg.get("groups") or {}
 
-    inside_labels = any(
-        t.get("style", {}).get("label_position") == "inside" for t in theory
-    )
+    legend = bool(theory) and cfg.get("theory_legend", False)
+    inside_labels = 0
+    if not legend:
+        inside_labels = sum(
+            t.get("style", {}).get("label_position") == "inside" for t in theory
+        )
     # Stacked text reaches close to the frame, so leave room for the tick marks
     margin = 0.2 if layout in ("below", "outside_below") else 0.0
     y_bottom = -0.5 - margin
-    y_top = n - 0.5 + margin + (0.7 if inside_labels else 0.0)
+    # Room for every inside label, in case they have to be stacked
+    headroom = 0.7 + 0.5 * (inside_labels - 1) if inside_labels else 0.0
+    y_top = n - 0.5 + margin + headroom
 
     columns = [
         _row_columns(item, layout, cfg) if kind == "result" else None
@@ -738,8 +795,11 @@ def _draw(
     # Theory bands
     # --------------------------------------------------
     trans = blended_transform_factory(ax.transData, ax.transData)
-    for t in theory:
-        color = _draw_band(ax, t)
+    colors = _theory_colors(theory)
+    for t, color in zip(theory, colors):
+        _draw_band(ax, t, color)
+        if legend:
+            continue
         inside = t.get("style", {}).get("label_position") == "inside"
         text = ax.text(
             t["value"],
@@ -753,6 +813,9 @@ def _draw(
         )
         _raise_clear_of(ax, text, obstacles)
         obstacles.append(text)
+
+    if legend:
+        _draw_theory_legend(ax, theory, colors, cfg)
 
     # --------------------------------------------------
     # Pull panel

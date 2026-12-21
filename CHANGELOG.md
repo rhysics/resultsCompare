@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A Python API, `plot_comparison` and `load_results`, which can draw on your own axes.
 - Any experiment name in the label, with `experiment` or `--experiment`.
 - A pull panel, with `pull` or `--pull`.
+- `theory_legend`, different default colors for several theory bands, and headroom for
+  stacked theory labels.
 
 ### Changed
 

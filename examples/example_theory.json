@@ -1,0 +1,78 @@
+{
+  "metadata": {
+    "observable": "$\\sin^2\\theta^{\\ell}_{\\mathrm{eff}}$",
+    "description": "Illustrative values for demonstrating the package. Not real measurements or predictions."
+  },
+  "plot": {
+    "theory_legend": true
+  },
+  "results": [
+    {
+      "name": "Experiment A",
+      "order": 10,
+      "value": 0.23153,
+      "uncertainties": {
+        "total": 0.00016
+      }
+    },
+    {
+      "name": "Experiment B",
+      "order": 20,
+      "value": 0.23148,
+      "uncertainties": {
+        "total": 0.00033
+      }
+    },
+    {
+      "name": "Experiment C",
+      "order": 30,
+      "value": 0.2308,
+      "uncertainties": {
+        "total": 0.0006
+      }
+    },
+    {
+      "name": "This Work",
+      "order": 40,
+      "value": 0.23157,
+      "uncertainties": {
+        "total": 0.00031
+      },
+      "is_this_work": true
+    }
+  ],
+  "theory": [
+    {
+      "name": "Prediction A",
+      "value": 0.23155,
+      "uncertainties": {
+        "total": 4e-05
+      },
+      "style": {
+        "color": "tab:green"
+      }
+    },
+    {
+      "name": "Prediction B",
+      "value": 0.23122,
+      "uncertainties": {
+        "total": 0.00012
+      },
+      "style": {
+        "color": "tab:purple",
+        "band": "hatched"
+      }
+    },
+    {
+      "name": "Prediction C",
+      "value": 0.23185,
+      "uncertainties": {
+        "total": 0.00015
+      },
+      "style": {
+        "color": "tab:orange",
+        "band": "dotted"
+      }
+    }
+  ]
+}

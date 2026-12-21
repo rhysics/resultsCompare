@@ -46,6 +46,21 @@ resultsCompare plot my_results.json --collab ATLAS --simulation
 
 Run `resultsCompare plot --help` for the full list.
 
+## Several theory predictions
+
+Add as many entries to `theory` as you like. Those without a `color` get different ones,
+and crowded labels are stacked. With many or overlapping bands, set
+`"theory_legend": true` in `plot` to list them with their values under the plot instead.
+Different `band` styles help to tell overlapping bands apart.
+
+```bash
+resultsCompare plot examples/example_theory.json -o theory.png
+```
+
+![Several theory predictions](docs/example_theory.png)
+
+A pull panel then needs to know which one to use, for example `--pull "Prediction A"`.
+
 ## Pull panel
 
 ```bash
@@ -153,6 +168,7 @@ Each entry needs `name`, `value` and `uncertainties.total`, and may have a `sour
 | `highlight_color` | `gold` | Color for "This Work"; `null` turns it off |
 | `experiment` | the collaboration | Any experiment name for the label |
 | `simulation`, `label`, `com`, `lumi` | off | Details of the experiment label |
+| `theory_legend` | `false` | List theory bands in a legend instead of labelling them |
 | `pull` | `false` | Add a pull panel |
 | `pull_reference` | the only theory | A theory or result name, or a number |
 | `pull_reference_error` | `false` | Add the reference's uncertainty in quadrature |

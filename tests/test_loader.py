@@ -60,6 +60,55 @@ def test_bad_plot_config_is_rejected(template, write_json, plot):
         load_results_json(write_json(template))
 
 
+def test_group_style_is_overridden_by_entry_style(several, write_json):
+    several["plot"]["groups"] = {"LHC": {"color": "red", "marker": "s"}}
+    several["results"][0]["style"] = {}
+    several["results"][1]["style"] = {}
+    several["results"][2]["style"] = {"color": "blue"}
+
+    styles = [r["style"] for r in load_results_json(write_json(several))["results"]]
+
+    assert styles == [
+        {},
+        {"color": "red", "marker": "s"},
+        {"color": "blue", "marker": "s"},
+    ]
+
+
+def test_headings_keep_groups_together(several, write_json):
+    several["plot"]["group_headings"] = True
+    several["results"][0]["group"] = "LHC"
+    several["results"][1]["group"] = "LEP"
+    assert names(load_results_json(write_json(several))) == ["A", "C", "B"]
+
+
+def test_any_uncertainty_source_in_written_order(template, write_json):
+    template["results"][0]["uncertainties"] = {
+        "total": 1,
+        "lumi": 0.1,
+        "stat": {"plus": 0.3, "minus": 0.2},
+        "syst": None,
+    }
+    result = load_results_json(write_json(template))["results"][0]
+    assert list(result["sources"]) == ["lumi", "stat"]
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        {"limit": "upper", "cl": 95},  # still has uncertainties
+        {"limit": "upper", "uncertainties": None},  # no cl
+        {"cl": 95},
+        {"uncertainties": None},
+        {"uncertainties": {"total": 1, "lumi": -1}},
+    ],
+)
+def test_bad_limits_and_sources_are_rejected(template, write_json, entry):
+    template["results"][0].update(entry)
+    with pytest.raises(ValueError, match="Invalid results JSON"):
+        load_results_json(write_json(template))
+
+
 def test_filter_keeps_the_rest_of_the_file(several, write_json, tmp_path):
     out = tmp_path / "out.json"
     filter_results_json(write_json(several), str(out), group="LHC", subgroup="x")

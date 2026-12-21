@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 from resultsCompare.data.schema import (
     AsymmetricError,
@@ -39,12 +39,14 @@ def read_results_file(path: str) -> Tuple[Dict[str, Any], ResultsFile]:
         except json.JSONDecodeError as e:
             raise ValueError(f"{file} is not valid JSON: {e}") from e
 
+    return raw, _validate(raw)
+
+
+def _validate(raw: Any) -> ResultsFile:
     try:
-        data = ResultsFile.model_validate(raw)
+        return ResultsFile.model_validate(raw)
     except ValueError as e:
         raise ValueError(f"Invalid results JSON format:\n{e}") from e
-
-    return raw, data
 
 
 def _sort_results(results: List[ResultEntry], plot: PlotConfig) -> List[ResultEntry]:
@@ -54,7 +56,8 @@ def _sort_results(results: List[ResultEntry], plot: PlotConfig) -> List[ResultEn
     """
     by_order = sorted(results, key=lambda r: r.order)
 
-    if not plot.group_order and not plot.subgroup_order:
+    # Headings need each group to be contiguous
+    if not (plot.group_order or plot.subgroup_order or plot.group_headings):
         return by_order
 
     # Unlisted names follow the listed ones, in order of first appearance
@@ -77,7 +80,29 @@ def load_results_json(path: str) -> Dict[str, Any]:
 
     Returns a dict ready for plotting.
     """
-    _, data = read_results_file(path)
+    return load_results(path)
+
+
+def load_results(
+    source: Union[str, Path, Dict[str, Any]], **settings: Any
+) -> Dict[str, Any]:
+    """
+    Load results from a file, or from a dict laid out like the file.
+
+    Keyword arguments override settings of the "plot" block and are validated
+    like them; those given as None are ignored.
+    """
+    if isinstance(source, dict):
+        raw, data = source, None
+    else:
+        raw, data = read_results_file(str(source))
+
+    settings = {k: v for k, v in settings.items() if v is not None}
+    if settings or data is None:
+        if isinstance(raw, dict) and settings:
+            raw = {**raw, "plot": {**(raw.get("plot") or {}), **settings}}
+        data = _validate(raw)
+
     plot = data.plot or PlotConfig()
 
     # -----------------------------
@@ -85,8 +110,21 @@ def load_results_json(path: str) -> Dict[str, Any]:
     # -----------------------------
     norm_results = []
     for r in _sort_results(data.results, plot):
-        total = _normalize_error(r.uncertainties.total)
+        sources: Dict[str, Dict[str, float]] = {}
+        total: Optional[Dict[str, float]] = {"plus": 0.0, "minus": 0.0}  # limits
+        if r.uncertainties is not None:
+            total = _normalize_error(r.uncertainties.total)
+            for name, part in r.uncertainties.sources.items():
+                normalized = _normalize_error(part)
+                assert normalized is not None  # nulls are left out of sources
+                sources[name] = normalized
         assert total is not None  # required by the schema
+
+        # The entry's own style wins over its group's
+        group = plot.groups.get(r.group) if r.group is not None else None
+        style = group.model_dump(exclude={"label"}, exclude_none=True) if group else {}
+        if r.style:
+            style.update(r.style.model_dump(exclude_none=True))
 
         norm_results.append(
             {
@@ -94,13 +132,15 @@ def load_results_json(path: str) -> Dict[str, Any]:
                 "value": r.value,
                 "err_plus": total["plus"],
                 "err_minus": total["minus"],
-                "stat": _normalize_error(r.uncertainties.stat),
-                "syst": _normalize_error(r.uncertainties.syst),
+                "sources": sources,
+                "show_breakdown": r.show_breakdown,
+                "limit": r.limit,
+                "cl": r.cl,
                 "group": r.group,
                 "subgroup": r.subgroup,
                 "is_published": r.is_published,
                 "is_this_work": r.is_this_work,
-                "style": r.style.model_dump(exclude_none=True) if r.style else {},
+                "style": style,
                 "source": r.source,
             }
         )

@@ -4,6 +4,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Upper and lower limits, using the `limit` and `cl` keys.
+- Any named uncertainty source next to `total`, and a per-result `show_breakdown`.
+- Group headings (`group_headings`) and per-group label, color and marker (`groups`).
+- A Python API, `plot_comparison` and `load_results`, which can draw on your own axes.
+- Any experiment name in the label, with `experiment` or `--experiment`.
+- A pull panel, with `pull` or `--pull`.
+
+### Changed
+
+- Very small and very large numbers are written with a power of ten.
+- A breakdown is listed under the value and total, when there are at least two sources;
+  `stat` and `syst` are no longer specifically required.
+
 ## [0.4.0] - 2026-12-21
 
 ### Added

@@ -1,4 +1,4 @@
-from typing import List, Literal, Optional, Union
+from typing import Dict, List, Literal, Optional, Union
 
 from matplotlib.colors import is_color_like
 from matplotlib.markers import MarkerStyle
@@ -27,17 +27,37 @@ class AsymmetricError(StrictModel):
 ErrorValue = Union[float, AsymmetricError]
 
 
-class Uncertainties(StrictModel):
-    total: ErrorValue
-    stat: Optional[ErrorValue] = None
-    syst: Optional[ErrorValue] = None
+def _check_sign(err):
+    if isinstance(err, float) and err < 0:
+        raise ValueError("uncertainties must be non-negative")
+    return err
 
-    @field_validator("total", "stat", "syst")
-    @classmethod
-    def _non_negative(cls, err):
-        if isinstance(err, float) and err < 0:
-            raise ValueError("uncertainties must be non-negative")
-        return err
+
+class Uncertainties(BaseModel):
+    """
+    `total`, plus any number of named sources such as "stat", "syst" or "lumi".
+    Sources keep the order in which they are written; null ones are ignored.
+    """
+
+    model_config = ConfigDict(extra="allow", allow_inf_nan=False)
+    __pydantic_extra__: Dict[str, Optional[ErrorValue]]
+
+    total: ErrorValue
+
+    _total = field_validator("total")(_check_sign)
+
+    @model_validator(mode="after")
+    def _valid_sources(self):
+        for name, err in self.sources.items():
+            if "$" in name:
+                raise ValueError(f"source name {name!r} must not contain '$'")
+            _check_sign(err)
+        return self
+
+    @property
+    def sources(self) -> Dict[str, ErrorValue]:
+        extra = self.__pydantic_extra__ or {}
+        return {name: err for name, err in extra.items() if err is not None}
 
 
 # -----------------------------
@@ -51,18 +71,19 @@ def _check_color(color: Optional[str]) -> Optional[str]:
     return color
 
 
+def _check_marker(marker: Optional[str]) -> Optional[str]:
+    if marker is not None:
+        MarkerStyle(marker)  # raises ValueError if unknown
+    return marker
+
+
 class ResultStyle(StrictModel):
     color: Optional[str] = None
     marker: Optional[str] = None
 
     _color = field_validator("color")(_check_color)
 
-    @field_validator("marker")
-    @classmethod
-    def _valid_marker(cls, marker):
-        if marker is not None:
-            MarkerStyle(marker)  # raises ValueError if unknown
-        return marker
+    _marker = field_validator("marker")(_check_marker)
 
 
 class TheoryStyle(StrictModel):
@@ -82,8 +103,12 @@ class TheoryStyle(StrictModel):
 class ResultEntry(StrictModel):
     name: str
     order: int
+    # For a limit, `value` is the limit itself
     value: float
-    uncertainties: Uncertainties
+    uncertainties: Optional[Uncertainties] = None
+
+    limit: Optional[Literal["upper", "lower"]] = None
+    cl: Optional[float] = Field(default=None, gt=0, lt=100)
 
     group: Optional[str] = None
     subgroup: Optional[str] = None
@@ -91,8 +116,24 @@ class ResultEntry(StrictModel):
     source: Optional[str] = None
     is_published: bool = True
     is_this_work: bool = False
+    # None: follow the plot setting
+    show_breakdown: Optional[bool] = None
 
     style: Optional[ResultStyle] = None
+
+    @model_validator(mode="after")
+    def _limit_or_measurement(self):
+        if self.limit is None:
+            if self.uncertainties is None:
+                raise ValueError("uncertainties are required unless this is a limit")
+            if self.cl is not None:
+                raise ValueError("cl is only used with a limit")
+        else:
+            if self.uncertainties is not None:
+                raise ValueError("a limit takes no uncertainties")
+            if self.cl is None:
+                raise ValueError("a limit needs its confidence level, cl")
+        return self
 
 
 class TheoryEntry(StrictModel):
@@ -112,6 +153,17 @@ class Metadata(BaseModel):
     description: str = ""
 
 
+class GroupConfig(StrictModel):
+    """Heading text and default style for one group."""
+
+    label: Optional[str] = None
+    color: Optional[str] = None
+    marker: Optional[str] = None
+
+    _color = field_validator("color")(_check_color)
+    _marker = field_validator("marker")(_check_marker)
+
+
 class PlotConfig(StrictModel):
     layout: Layout = "right"
     x_min: Optional[float] = None
@@ -120,13 +172,22 @@ class PlotConfig(StrictModel):
     group_order: List[str] = []
     subgroup_order: List[str] = []
     subgroup_separators: bool = False
+    group_headings: bool = False
+    groups: Dict[str, GroupConfig] = {}
 
     precision: Optional[int] = Field(default=None, ge=0, le=12)
     show_breakdown: bool = False
     show_source: bool = False
     highlight_color: Optional[str] = "gold"
 
-    # Experiment label, used with a collaboration style
+    # Panel showing each result's distance from a reference, in standard deviations
+    pull: bool = False
+    # A theory or result name, or a number; default: the only theory entry
+    pull_reference: Optional[Union[float, str]] = None
+    pull_reference_error: bool = False
+
+    # Experiment label. `experiment` is free text and defaults to the collaboration
+    experiment: str = ""
     simulation: bool = False
     label: str = ""
     com: Optional[Union[float, str]] = None

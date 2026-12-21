@@ -1,0 +1,61 @@
+{
+  "metadata": {
+    "observable": "$\\mathcal{B}(X \\to \\mu\\mu)$",
+    "description": "Illustrative values for demonstrating the package. Not real measurements."
+  },
+  "plot": {
+    "x_min": 0,
+    "x_max": 1.2e-07,
+    "layout": "outside",
+    "group_headings": true
+  },
+  "results": [
+    {
+      "name": "Experiment A",
+      "order": 10,
+      "group": "Previous searches",
+      "value": 8e-08,
+      "limit": "upper",
+      "cl": 95
+    },
+    {
+      "name": "Experiment B",
+      "order": 20,
+      "group": "Previous searches",
+      "value": 5.4e-08,
+      "limit": "upper",
+      "cl": 95
+    },
+    {
+      "name": "This Work (expected)",
+      "order": 30,
+      "group": "This analysis",
+      "value": 2.9e-08,
+      "limit": "upper",
+      "cl": 95,
+      "is_published": false
+    },
+    {
+      "name": "This Work (observed)",
+      "order": 40,
+      "group": "This analysis",
+      "value": 3.3e-08,
+      "limit": "upper",
+      "cl": 95,
+      "is_this_work": true
+    }
+  ],
+  "theory": [
+    {
+      "name": "Prediction",
+      "value": 1e-08,
+      "uncertainties": {
+        "total": 1.5e-09
+      },
+      "style": {
+        "color": "green",
+        "label_position": "top"
+      }
+    }
+  ]
+}

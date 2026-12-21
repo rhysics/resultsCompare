@@ -1,5 +1,6 @@
 import matplotlib.pyplot as plt
 import pytest
+from matplotlib.text import Annotation
 
 from resultsCompare.io.json_loader import load_results_json
 from resultsCompare.plotting import vertical
@@ -90,4 +91,86 @@ def test_collaboration_style_does_not_leak(several, write_json, tmp_path):
     ],
 )
 def test_format_value(args, expected):
-    assert vertical.format_value(*args) == expected
+    assert vertical.format_value(*args) == (expected, [])
+
+
+def sym(x):
+    return {"plus": x, "minus": x}
+
+
+def test_sources_are_listed_under_the_total():
+    sources = {"stat": sym(0.2), "syst": sym(0.3), "lumi": sym(0.1), "th": sym(0.1)}
+    value, lines = vertical.format_value(1.0, 0.4, 0.4, sources=sources)
+    assert value == r"$1.00 \pm 0.40$"
+    assert lines == [
+        r"$\pm 0.20$ (stat) $\pm 0.30$ (syst) $\pm 0.10$ (lumi)",
+        r"$\pm 0.10$ (th)",
+    ]
+
+
+def test_a_single_source_is_not_listed():
+    _, lines = vertical.format_value(1.0, 0.4, 0.4, sources={"stat": sym(0.2)})
+    assert lines == []
+
+
+def test_small_numbers_share_an_exponent():
+    value, _ = vertical.format_value(2.31e-8, 4e-10, 4e-10)
+    assert value == r"($2.310 \pm 0.040$) $\times 10^{-8}$"
+
+
+def test_format_limit():
+    assert vertical.format_limit(2e-8, "upper", 95) == (
+        r"$< 2 \times 10^{-8}$ (95% CL)"
+    )
+    assert vertical.format_limit(4.5, "lower", 90) == r"$> 4.5$ (90% CL)"
+
+
+def test_breakdown_can_be_set_per_result(several, draw):
+    several["results"][0]["show_breakdown"] = True
+    assert all_text(draw()).count("(stat)") == 1
+    several["results"][0]["show_breakdown"] = False
+    assert all_text(draw(show_breakdown=True)).count("(stat)") == 2
+
+
+@pytest.mark.parametrize("layout", ["right", "below", "outside", "outside_below"])
+def test_limits_point_to_allowed_values(several, draw, layout):
+    for entry, kind in zip(several["results"], ["upper", "lower"]):
+        del entry["uncertainties"]
+        entry.update(limit=kind, cl=95)
+
+    fig = draw(layout=layout)
+    ax = fig.axes[0]
+    arrows = [a for a in ax.texts if isinstance(a, Annotation)]
+
+    # Drawn bottom to top: the lower limit (B), then the upper limit (A)
+    assert arrows[0].xy[0] > arrows[0].xyann[0]
+    assert arrows[1].xy[0] < arrows[1].xyann[0]
+    x_min, x_max = ax.get_xlim()
+    assert all(x_min < a.xy[0] < x_max for a in arrows)
+
+
+def test_only_limits(several, draw):
+    several["theory"] = []
+    for entry in several["results"]:
+        del entry["uncertainties"]
+        entry.update(limit="upper", cl=90, value=2e-8)
+    assert "90% CL" in all_text(draw())
+
+
+def test_group_headings(draw):
+    fig = draw(
+        group_headings=True,
+        groups={"LHC": {"label": "Hadron colliders", "color": "red"}},
+    )
+    heights = {t.get_text(): t.get_position()[1] for t in fig.axes[0].texts}
+
+    # Each heading sits above its own results and below the previous group
+    assert heights["LEP"] > heights["A"] > heights["Hadron colliders"]
+    assert heights["Hadron colliders"] > heights["B"] > heights["C"]
+
+
+def test_one_separator_per_group_boundary():
+    results = [{"group": g, "subgroup": None} for g in ["a", "b", "b"]]
+    for headings in (False, True):
+        rows = vertical.build_rows(results, headings)
+        assert len(vertical.compute_separators(rows)[0]) == 1

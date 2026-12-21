@@ -8,7 +8,17 @@
     "group_order": [
       "Lepton colliders",
       "Hadron colliders"
-    ]
+    ],
+    "group_headings": true,
+    "groups": {
+      "Lepton colliders": {
+        "color": "tab:blue",
+        "marker": "s"
+      },
+      "Hadron colliders": {
+        "color": "black"
+      }
+    }
   },
   "results": [
     {
@@ -64,7 +74,8 @@
       "uncertainties": {
         "total": 0.00031,
         "stat": 0.0002,
-        "syst": 0.00024
+        "syst": 0.00021,
+        "theory": 0.00011
       },
       "group": "Hadron colliders",
       "is_this_work": true,

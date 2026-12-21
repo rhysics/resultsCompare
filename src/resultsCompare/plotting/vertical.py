@@ -1,6 +1,6 @@
 import math
 import warnings
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, NamedTuple, Optional, Tuple, Union
 
 import matplotlib.pyplot as plt
 import mplhep as hep
@@ -24,6 +24,8 @@ FIG_WIDTH = 8.0
 AXES_FRACTION = 0.775  # share of the figure width taken by the axes
 PAD = 0.012  # gap between text and axes edge, in axes fraction
 GAP = 0.025  # minimum gap between data and text, in axes fraction
+SOURCES_PER_LINE = 3
+PULL_WIDTH = 2.0  # inches
 
 
 # --------------------------------------------------
@@ -45,35 +47,70 @@ def _latex_error(err: Dict[str, float], decimals: int) -> str:
     return rf"^{{+{plus}}}_{{-{minus}}}"
 
 
+def _common_exponent(*numbers: float) -> int:
+    """Power of ten to factor out of very small or very large numbers, else 0."""
+    largest = max((abs(x) for x in numbers), default=0.0)
+    if largest == 0:
+        return 0
+    exponent = math.floor(math.log10(largest))
+    return exponent if exponent < -3 or exponent >= 5 else 0
+
+
 def format_value(
     val: float,
     err_minus: float,
     err_plus: float,
     precision: Optional[int] = None,
-    stat: Optional[Dict[str, float]] = None,
-    syst: Optional[Dict[str, float]] = None,
-) -> str:
+    sources: Optional[Dict[str, Dict[str, float]]] = None,
+) -> Tuple[str, List[str]]:
     """
-    Format a result as mathtext. If both stat and syst are given, they are shown
-    in place of the total uncertainty.
+    Format a result as mathtext. Returns the value with its total uncertainty,
+    and, with two or more named sources, the lines listing them.
     """
-    parts = [stat, syst] if stat and syst else [{"plus": err_plus, "minus": err_minus}]
+    parts = [("", {"plus": err_plus, "minus": err_minus})]
+    if sources is not None and len(sources) > 1:
+        parts += list(sources.items())
+
+    sizes = [e[side] for _, e in parts for side in ("plus", "minus")]
+    exponent = _common_exponent(val, err_minus, err_plus)
+    scale = 10.0**exponent
 
     decimals = precision
     if decimals is None:
-        decimals = error_decimals(*(e[side] for e in parts for side in e))
+        decimals = error_decimals(*(v / scale for v in sizes))
+    number = f"{val / scale:g}" if decimals is None else f"{val / scale:.{decimals}f}"
 
-    value = f"{val:g}" if decimals is None else f"{val:.{decimals}f}"
-    if decimals is None:
-        decimals = 0
+    errors = [
+        _latex_error({k: v / scale for k, v in e.items()}, decimals or 0)
+        for _, e in parts
+    ]
+    value = f"${number} {errors[0]}$"
+    listed = [f"${error}$ ({name})" for error, (name, _) in zip(errors[1:], parts[1:])]
+    lines = [
+        " ".join(listed[i : i + SOURCES_PER_LINE])
+        for i in range(0, len(listed), SOURCES_PER_LINE)
+    ]
 
-    if len(parts) == 2:
-        stat_text, syst_text = (_latex_error(e, decimals) for e in parts)
-        return (
-            rf"${value} {stat_text}\,\mathrm{{(stat)}} "
-            rf"{syst_text}\,\mathrm{{(syst)}}$"
-        )
-    return rf"${value} {_latex_error(parts[0], decimals)}$"
+    if exponent:
+        times = rf"$\times 10^{{{exponent}}}$"
+        value = f"({value}) {times}"
+        if lines:
+            lines[0] = "[" + lines[0]
+            lines[-1] = f"{lines[-1]}] {times}"
+    return value, lines
+
+
+def format_limit(
+    value: float, limit: str, cl: float, precision: Optional[int] = None
+) -> str:
+    """Format a limit, keeping the digits given unless a precision is set."""
+    exponent = _common_exponent(value)
+    mantissa = value / 10.0**exponent
+    number = f"{mantissa:g}" if precision is None else f"{mantissa:.{precision}f}"
+    if exponent:
+        number += rf" \times 10^{{{exponent}}}"
+    sign = "<" if limit == "upper" else ">"
+    return rf"${sign} {number}$ ({cl:g}% CL)"
 
 
 def _energy_label(com: Union[float, str, None], lumi: Optional[float]) -> str:
@@ -91,64 +128,145 @@ def _energy_label(com: Union[float, str, None], lumi: Optional[float]) -> str:
     return " ".join(parts)
 
 
-def compute_separators(results: List[dict]) -> Tuple[List[float], List[float]]:
-    group_seps = []
-    subgroup_seps = []
+def build_rows(results: List[dict], headings: bool) -> List[Tuple[str, Any]]:
+    """
+    The rows of the plot from bottom to top: ("result", result) and, if headings
+    are wanted, ("heading", group name) above each group.
+    """
+    rows: List[Tuple[str, Any]] = []
+    previous = None
+    for r in results:  # top to bottom
+        if headings and r["group"] is not None and r["group"] != previous:
+            rows.append(("heading", r["group"]))
+        previous = r["group"]
+        rows.append(("result", r))
+    return rows[::-1]
 
-    for i in range(1, len(results)):
-        prev, this = results[i - 1], results[i]
-        if this["group"] != prev["group"]:
-            group_seps.append(i - 0.5)
-        elif this["subgroup"] != prev["subgroup"]:
-            subgroup_seps.append(i - 0.5)
+
+def compute_separators(
+    rows: List[Tuple[str, Any]],
+) -> Tuple[List[float], List[float]]:
+    """Heights of the lines between groups and between subgroups."""
+    group_seps: List[float] = []
+    subgroup_seps: List[float] = []
+    previous = None
+
+    for y in reversed(range(len(rows))):  # top to bottom
+        kind, item = rows[y]
+        if kind == "heading":
+            if previous is not None:
+                group_seps.append(y + 0.5)
+                previous = None  # the line for this group is already placed
+            continue
+        if previous is not None:
+            if item["group"] != previous["group"]:
+                group_seps.append(y + 0.5)
+            elif item["subgroup"] != previous["subgroup"]:
+                subgroup_seps.append(y + 0.5)
+        previous = item
 
     return group_seps, subgroup_seps
 
 
-def _row_texts(ax, y: float, r: dict, layout: str, cfg: dict) -> list:
+def _wants_breakdown(r: dict, cfg: dict) -> bool:
+    own = r.get("show_breakdown")
+    return bool(cfg.get("show_breakdown")) if own is None else own
+
+
+def _draw_limit(ax, y: float, r: dict, length: float, color: str) -> None:
+    """A bar at the limit with an arrow towards the allowed values."""
+    x = r["value"]
+    end = x - length if r["limit"] == "upper" else x + length
+    ax.plot([x, x], [y - 0.2, y + 0.2], color=color, lw=3, zorder=3)
+    ax.annotate(
+        "",
+        xy=(end, y),
+        xytext=(x, y),
+        arrowprops={
+            "arrowstyle": "-|>",
+            "color": color,
+            # An open head marks unpublished results, like the open markers
+            "fc": color if r.get("is_published", True) else "white",
+            "lw": 2.5,
+            "shrinkA": 0,
+            "shrinkB": 0,
+            "mutation_scale": 16,
+        },
+        zorder=3,
+    )
+
+
+# A line of text: the string and its matplotlib text properties
+Line = Tuple[str, Dict[str, Any]]
+
+
+def _row_columns(r: dict, layout: str, cfg: dict) -> Tuple[List[Line], List[Line]]:
+    """
+    The lines of text of one result, as a left and a right column. The "below"
+    layouts put everything in the left column.
+    """
+    name: Line = (r["name"], {"fontsize": 13, "fontweight": "bold"})
+    small = {"fontsize": 9, "color": "dimgray"}
+    source = r.get("source") if cfg.get("show_source") else None
+
+    breakdown: List[str] = []
+    if r.get("limit"):
+        value = format_limit(r["value"], r["limit"], r["cl"], cfg.get("precision"))
+    else:
+        value, breakdown = format_value(
+            r["value"],
+            r["err_minus"],
+            r["err_plus"],
+            precision=cfg.get("precision"),
+            sources=r.get("sources") if _wants_breakdown(r, cfg) else None,
+        )
+    values: List[Line] = [(value, {"fontsize": 13})]
+    values += [(line, {"fontsize": 9}) for line in breakdown]
+    sources: List[Line] = [(source, small)] if source else []
+
+    if layout in ("right", "outside"):
+        return [name] + sources, values
+    values[0] = (value, {"fontsize": 12})
+    return [name] + values + sources, []
+
+
+def _line_height(line: Line) -> float:
+    """Height of a line in points, with room for asymmetric errors."""
+    return 1.3 * line[1]["fontsize"]
+
+
+def _row_texts(ax, y: float, columns, layout: str, row_inches: float) -> list:
     """
     Draw the text of one result. x is in axes fraction, y in data units.
     Returns a list of (text, side) with side "left" or "right".
     """
     trans = blended_transform_factory(ax.transAxes, ax.transData)
-    value = format_value(
-        r["value"],
-        r["err_minus"],
-        r["err_plus"],
-        precision=cfg.get("precision"),
-        stat=r.get("stat") if cfg.get("show_breakdown") else None,
-        syst=r.get("syst") if cfg.get("show_breakdown") else None,
-    )
-    source = r.get("source") if cfg.get("show_source") else None
-
-    def put(x, dy, text, side, ha, **kwargs):
-        kwargs.setdefault("fontsize", 13)
-        kwargs.setdefault("va", "center")
-        artist = ax.text(x, y + dy, text, transform=trans, ha=ha, **kwargs)
-        return artist, side
-
-    name = {"fontweight": "bold"}
-    small = {"fontsize": 9, "color": "dimgray"}
+    inside = layout in ("right", "below")
     texts = []
 
-    if layout in ("right", "outside"):
-        left_x, right_x = (PAD, 1 - PAD) if layout == "right" else (-PAD, 1 + PAD)
-        left_ha, right_ha = (
-            ("left", "right") if layout == "right" else ("right", "left")
-        )
-        name_dy = 0.13 if source else 0.0
-        texts.append(put(left_x, name_dy, r["name"], "left", left_ha, **name))
-        if source:
-            texts.append(put(left_x, -0.24, source, "left", left_ha, **small))
-        texts.append(put(right_x, 0.0, value, "right", right_ha))
-    else:
-        x, ha = (PAD, "left") if layout == "below" else (-PAD, "right")
-        value_x = PAD + 0.02 if layout == "below" else x
-        name_dy, value_dy = (0.27, -0.04) if source else (0.17, -0.2)
-        texts.append(put(x, name_dy, r["name"], "left", ha, **name))
-        texts.append(put(value_x, value_dy, value, "left", ha, fontsize=12))
-        if source:
-            texts.append(put(value_x, -0.33, source, "left", ha, **small))
+    for side, lines in zip(("left", "right"), columns):
+        x = (PAD if inside else -PAD) if side == "left" else 1 - PAD
+        ha = ("left" if inside else "right") if side == "left" else "right"
+        if side == "right" and not inside:
+            x, ha = 1 + PAD, "left"
+
+        # Centre the stack of lines on the row
+        top = sum(map(_line_height, lines)) / 2
+        for i, line in enumerate(lines):
+            text, style = line
+            height = _line_height(line)
+            indent = 0.02 if layout == "below" and i else 0.0
+            artist = ax.text(
+                x + indent,
+                y + (top - height / 2) / 72 / row_inches,
+                text,
+                transform=trans,
+                ha=ha,
+                va="center",
+                **style,
+            )
+            texts.append((artist, side))
+            top -= height
 
     return texts
 
@@ -213,15 +331,102 @@ def _auto_limits(
     return lo - left * span, hi + right * span
 
 
-def _raise_clear_of(fig, ax, label, obstacles: list) -> None:
+def _find_reference(data: dict, cfg: dict) -> Tuple[dict, Optional[str]]:
+    """The pull reference, and its name if it is one of the results."""
+    reference = cfg.get("pull_reference")
+    theory = data.get("theory", [])
+
+    if reference is None:
+        if len(theory) != 1:
+            raise ValueError("set pull_reference: there is not exactly one theory")
+        return theory[0], None
+
+    if isinstance(reference, str):
+        matches = [t for t in theory if t["name"] == reference]
+        results = [r for r in data["results"] if r["name"] == reference]
+        if len(matches) + len(results) > 1:
+            raise ValueError(f"pull reference {reference!r} is ambiguous")
+        if matches:
+            return matches[0], None
+        if results:
+            if results[0].get("limit"):
+                raise ValueError("a limit cannot be the pull reference")
+            return results[0], reference
+        try:
+            reference = float(reference)
+        except ValueError:
+            raise ValueError(f"no theory or result named {reference!r}") from None
+
+    return {"value": reference, "err_plus": 0.0, "err_minus": 0.0}, None
+
+
+def compute_pull(r: dict, reference: dict, include_reference: bool) -> Optional[float]:
+    """
+    (result - reference) / uncertainty, using the uncertainties on the sides that
+    face each other. With include_reference the two are added in quadrature,
+    which assumes they are independent. None for limits and zero uncertainty.
+    """
+    if r.get("limit"):
+        return None
+    difference = r["value"] - reference["value"]
+    error = r["err_minus"] if difference > 0 else r["err_plus"]
+    if include_reference:
+        other = reference["err_plus"] if difference > 0 else reference["err_minus"]
+        error = math.hypot(error, other)
+    return difference / error if error > 0 else None
+
+
+def _draw_pulls(pull_ax, rows: list, data: dict, cfg: dict) -> None:
+    reference, own_name = _find_reference(data, cfg)
+    highlight = cfg.get("highlight_color", "gold")
+    largest = 0.0
+
+    pull_ax.axvspan(-2, 2, color="gray", alpha=0.12, lw=0)
+    pull_ax.axvspan(-1, 1, color="gray", alpha=0.18, lw=0)
+    pull_ax.axvline(0, color="gray", lw=1)
+
+    for y, (kind, r) in enumerate(rows):
+        if kind != "result":
+            continue
+        if r.get("is_this_work") and highlight:
+            pull_ax.axhspan(
+                y - 0.5, y + 0.5, color=highlight, alpha=0.2, lw=0, zorder=0
+            )
+        if r["name"] == own_name:
+            continue
+        pull = compute_pull(r, reference, cfg.get("pull_reference_error", False))
+        if pull is None:
+            continue
+        largest = max(largest, abs(pull))
+        style = r.get("style", {})
+        pull_ax.plot(
+            pull,
+            y,
+            marker=style.get("marker", "o"),
+            color=style.get("color", "black"),
+            markersize=7,
+            fillstyle="full" if r.get("is_published", True) else "none",
+            ls="none",
+            zorder=3,
+        )
+
+    half = max(3, math.ceil(largest + 0.5))
+    pull_ax.set_xlim(-half, half)
+    pull_ax.xaxis.set_major_locator(MaxNLocator(nbins=5, integer=True))
+    pull_ax.set_yticks([])
+    pull_ax.tick_params(axis="y", which="both", left=False, right=False)
+    pull_ax.tick_params(axis="x", which="both", labelsize=11)
+    pull_ax.set_xlabel(r"Pull [$\sigma$]", fontsize=14)
+
+
+def _raise_clear_of(ax, label, obstacles: list) -> None:
     """Move a label up until it no longer overlaps any of the obstacles."""
-    renderer = fig.canvas.get_renderer()  # type: ignore[attr-defined]
     for _ in range(20):
-        box = label.get_window_extent(renderer)
-        hits = [o for o in obstacles if box.overlaps(o.get_window_extent(renderer))]
+        box = label.get_window_extent()
+        hits = [o for o in obstacles if box.overlaps(o.get_window_extent())]
         if not hits:
             return
-        top = max(o.get_window_extent(renderer).y1 for o in hits)
+        top = max(o.get_window_extent().y1 for o in hits)
         x, y = label.get_position()
         pixel_y = label.get_transform().transform((x, y))[1] + (top - box.y0) + 2
         label.set_position((x, ax.transData.inverted().transform((0, pixel_y))[1]))
@@ -241,6 +446,9 @@ def plot_vertical_comparison(
     label: Optional[str] = None,
     com: Optional[str] = None,
     lumi: Optional[float] = None,
+    experiment: Optional[str] = None,
+    pull: Optional[bool] = None,
+    pull_reference: Union[float, str, None] = None,
 ) -> None:
     """
     Plot the results in `data` (as returned by load_results_json) to `output`.
@@ -256,23 +464,15 @@ def plot_vertical_comparison(
         "label": label,
         "com": com,
         "lumi": lumi,
+        "experiment": experiment,
+        "pull": pull,
+        "pull_reference": pull_reference,
     }
     cfg.update({k: v for k, v in overrides.items() if v is not None})
 
-    layout = cfg.get("layout", "right")
-    if layout not in LAYOUTS:
-        raise ValueError(f"layout must be one of: {', '.join(LAYOUTS)}")
-    if collaboration is not None and collaboration not in COLLABORATIONS:
-        raise ValueError(f"collaboration must be one of: {', '.join(COLLABORATIONS)}")
-    x_min, x_max = cfg.get("x_min"), cfg.get("x_max")
-    if x_min is not None and x_max is not None and x_min >= x_max:
-        raise ValueError("x_min must be smaller than x_max")
-
     # rc_context stops the collaboration style leaking into later plots
     with plt.rc_context():
-        if collaboration:
-            hep.style.use(collaboration)
-        fig = _draw(data, cfg, layout, collaboration)
+        fig = render(data, cfg, collaboration).figure
         try:
             fig.savefig(output, bbox_inches="tight")
         finally:
@@ -281,11 +481,57 @@ def plot_vertical_comparison(
     print(f"Vertical comparison plot saved to: {output}")
 
 
-def _draw(data: dict, cfg: dict, layout: str, collaboration: Optional[str]):
+class PlotResult(NamedTuple):
+    figure: Any
+    ax: Any
+    pull_ax: Any  # None without a pull panel
+
+
+def render(
+    data: dict,
+    cfg: dict,
+    collaboration: Optional[str] = None,
+    ax: Any = None,
+    pull_ax: Any = None,
+) -> PlotResult:
+    """Check the settings and draw normalized data, on `ax` if given."""
+    layout = cfg.get("layout", "right")
+    if layout not in LAYOUTS:
+        raise ValueError(f"layout must be one of: {', '.join(LAYOUTS)}")
+    if collaboration is not None and collaboration not in COLLABORATIONS:
+        raise ValueError(f"collaboration must be one of: {', '.join(COLLABORATIONS)}")
+    x_min, x_max = cfg.get("x_min"), cfg.get("x_max")
+    if x_min is not None and x_max is not None and x_min >= x_max:
+        raise ValueError("x_min must be smaller than x_max")
+    if cfg.get("pull"):
+        _find_reference(data, cfg)  # fail before anything is drawn
+        if ax is not None and pull_ax is None:
+            raise ValueError("with your own ax, pass pull_ax for the pull panel")
+
+    if collaboration:
+        hep.style.use(collaboration)
+    fig = _draw(data, cfg, layout, collaboration, ax, pull_ax)
+
+    if ax is None:
+        ax = fig.axes[0]
+        pull_ax = fig.axes[1] if cfg.get("pull") else None
+    return PlotResult(fig, ax, pull_ax if cfg.get("pull") else None)
+
+
+def _draw(
+    data: dict,
+    cfg: dict,
+    layout: str,
+    collaboration: Optional[str],
+    ax: Any = None,
+    pull_ax: Any = None,
+):
     meta = data.get("metadata", {})
     theory = data.get("theory", [])
-    results = list(reversed(data["results"]))  # first result at the top
-    n = len(results)
+    rows = build_rows(data["results"], cfg.get("group_headings", False))
+    results = [item for kind, item in rows if kind == "result"]
+    n = len(rows)
+    groups = cfg.get("groups") or {}
 
     inside_labels = any(
         t.get("style", {}).get("label_position") == "inside" for t in theory
@@ -295,17 +541,33 @@ def _draw(data: dict, cfg: dict, layout: str, collaboration: Optional[str]):
     y_bottom = -0.5 - margin
     y_top = n - 0.5 + margin + (0.7 if inside_labels else 0.0)
 
-    two_line = cfg.get("show_source") or layout in ("below", "outside_below")
-    row_height = 0.65 if two_line else 0.5
-    height = row_height * (y_top - y_bottom) + 1.4
-
-    fig, ax = plt.subplots(figsize=(FIG_WIDTH, height))
-    fig.subplots_adjust(
-        left=0.125,
-        right=0.125 + AXES_FRACTION,
-        bottom=0.9 / height,
-        top=1 - 0.5 / height,
+    columns = [
+        _row_columns(item, layout, cfg) if kind == "result" else None
+        for kind, item in rows
+    ]
+    tallest = max(
+        sum(map(_line_height, lines)) for c in columns if c is not None for lines in c
     )
+    base = 0.65 if layout in ("below", "outside_below") else 0.5
+    row_height = max(base, tallest / 72 + 0.14)
+
+    owns_figure = ax is None
+    if owns_figure:
+        height = row_height * (y_top - y_bottom) + 1.4
+        fig, ax = plt.subplots(figsize=(FIG_WIDTH, height))
+        fig.subplots_adjust(
+            left=0.125,
+            right=0.125 + AXES_FRACTION,
+            bottom=0.9 / height,
+            top=1 - 0.5 / height,
+        )
+    else:
+        fig = ax.figure
+        fig.canvas.draw()  # settle the size of the caller's axes
+        inches = ax.get_window_extent().height / fig.dpi
+        row_height = inches / (y_top - y_bottom)
+        if row_height < tallest / 72:
+            warnings.warn("the axes is too short for the text", stacklevel=4)
     ax.set_ylim(y_bottom, y_top)
     ax.set_yticks([])
     ax.tick_params(axis="y", which="both", left=False, right=False)
@@ -315,28 +577,47 @@ def _draw(data: dict, cfg: dict, layout: str, collaboration: Optional[str]):
     # Result text (placed first: its size sets the limits)
     # --------------------------------------------------
     texts = []
-    for y, r in enumerate(results):
-        texts += _row_texts(ax, y, r, layout, cfg)
+    for y, (kind, item) in enumerate(rows):
+        if kind == "result":
+            texts += _row_texts(ax, y, columns[y], layout, row_height)
+            continue
+        group = groups.get(item) or {}
+        x, ha = (PAD, "left") if layout in ("right", "below") else (-PAD, "right")
+        ax.text(
+            x,
+            y - 0.1,
+            group.get("label") or item,
+            transform=blended_transform_factory(ax.transAxes, ax.transData),
+            ha=ha,
+            va="center",
+            fontsize=13,
+            fontweight="bold",
+            fontstyle="italic",
+            color=group.get("color") or "black",
+        )
 
     # Fraction of the axes covered by text on each side
     left: float = GAP
     right: float = GAP
+
+    def widest(side):
+        widths = [t.get_window_extent().width for t, s in texts if s == side]
+        return max(widths, default=0.0)
+
     if layout in ("right", "below"):
-        renderer = fig.canvas.get_renderer()  # type: ignore[attr-defined]
-        axes_px = ax.get_window_extent(renderer).width
-
-        def widest(side):
-            widths = [
-                t.get_window_extent(renderer).width for t, s in texts if s == side
-            ]
-            return max(widths, default=0.0)
-
+        axes_px = ax.get_window_extent().width
         left_px, right_px = widest("left"), widest("right")
-        # Widen the figure if the text would leave too little room for the data
+        # Keep at least 40% of the axes for the data
         needed_px = (left_px + right_px) / 0.6
         if needed_px > axes_px:
-            fig.set_size_inches(FIG_WIDTH * needed_px / axes_px, height)
-            axes_px = needed_px
+            if owns_figure:
+                fig.set_size_inches(FIG_WIDTH * needed_px / axes_px, height)
+                axes_px = needed_px
+            else:
+                warnings.warn("the axes is too narrow for the text", stacklevel=4)
+                left_px, right_px = (
+                    px * axes_px / needed_px for px in (left_px, right_px)
+                )
         left += PAD + left_px / axes_px
         if right_px:
             right += PAD + right_px / axes_px
@@ -347,8 +628,17 @@ def _draw(data: dict, cfg: dict, layout: str, collaboration: Optional[str]):
     items = results + theory
     lo = min(i["value"] - i["err_minus"] for i in items)
     hi = max(i["value"] + i["err_plus"] for i in items)
+    # Limit arrows have no natural length: scale them to the spread of the data
+    arrow = 0.1 * (hi - lo) or 0.2 * abs(hi) or 1.0
+    for r in results:
+        if r.get("limit") == "upper":
+            lo = min(lo, r["value"] - arrow)
+        elif r.get("limit") == "lower":
+            hi = max(hi, r["value"] + arrow)
     user_min, user_max = cfg.get("x_min"), cfg.get("x_max")
     x_min, x_max = _auto_limits(lo, hi, left, right, user_min, user_max)
+    if user_min is not None and user_max is not None:
+        arrow = 0.08 * (x_max - x_min)
 
     outside = [r["name"] for r in results if not x_min <= r["value"] <= x_max]
     if outside:
@@ -371,7 +661,9 @@ def _draw(data: dict, cfg: dict, layout: str, collaboration: Optional[str]):
     # --------------------------------------------------
     highlight = cfg.get("highlight_color", "gold")
 
-    for y, r in enumerate(results):
+    for y, (kind, r) in enumerate(rows):
+        if kind != "result":
+            continue
         style = r.get("style", {})
         color = style.get("color", "black")
         marker = style.get("marker", "o")
@@ -379,6 +671,10 @@ def _draw(data: dict, cfg: dict, layout: str, collaboration: Optional[str]):
 
         if r.get("is_this_work") and highlight:
             ax.axhspan(y - 0.5, y + 0.5, color=highlight, alpha=0.2, lw=0, zorder=0)
+
+        if r.get("limit"):
+            _draw_limit(ax, y, r, arrow, color)
+            continue
 
         ax.errorbar(
             r["value"],
@@ -393,8 +689,8 @@ def _draw(data: dict, cfg: dict, layout: str, collaboration: Optional[str]):
         )
 
         # Ticks on the bar marking the statistical part
-        stat = r.get("stat")
-        if cfg.get("show_breakdown") and stat:
+        stat = r.get("sources", {}).get("stat")
+        if _wants_breakdown(r, cfg) and stat:
             ax.errorbar(
                 r["value"],
                 y,
@@ -410,7 +706,7 @@ def _draw(data: dict, cfg: dict, layout: str, collaboration: Optional[str]):
     # --------------------------------------------------
     # Group / subgroup separators
     # --------------------------------------------------
-    group_seps, subgroup_seps = compute_separators(results)
+    group_seps, subgroup_seps = compute_separators(rows)
 
     for sep in group_seps:
         ax.axhline(y=sep, color="gray", lw=1.2, ls="--", alpha=0.6)
@@ -423,7 +719,9 @@ def _draw(data: dict, cfg: dict, layout: str, collaboration: Optional[str]):
     # Experiment label
     # --------------------------------------------------
     obstacles = []
-    experiment = COLLABORATIONS.get(collaboration) if collaboration else None
+    experiment = cfg.get("experiment") or (
+        COLLABORATIONS.get(collaboration) if collaboration else None
+    )
     if experiment:
         artists = hep.label.exp_label(
             exp=experiment,
@@ -453,7 +751,31 @@ def _draw(data: dict, cfg: dict, layout: str, collaboration: Optional[str]):
             fontsize=13,
             color=color,
         )
-        _raise_clear_of(fig, ax, text, obstacles)
+        _raise_clear_of(ax, text, obstacles)
         obstacles.append(text)
+
+    # --------------------------------------------------
+    # Pull panel
+    # --------------------------------------------------
+    if cfg.get("pull"):
+        if pull_ax is None:
+            # Beside the main axes, past any values written outside it
+            box = ax.get_position()
+            width_px = fig.get_size_inches()[0] * fig.dpi
+            gap = 0.2 * fig.dpi / width_px
+            if layout == "outside":
+                gap += widest("right") / width_px + PAD * box.width
+            pull_ax = fig.add_axes(
+                (
+                    box.x1 + gap,
+                    box.y0,
+                    PULL_WIDTH * fig.dpi / width_px,
+                    box.height,
+                )
+            )
+        pull_ax.set_ylim(y_bottom, y_top)
+        _draw_pulls(pull_ax, rows, data, cfg)
+        for sep in group_seps:
+            pull_ax.axhline(y=sep, color="gray", lw=1.2, ls="--", alpha=0.6)
 
     return fig

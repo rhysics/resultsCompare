@@ -80,19 +80,36 @@ def build_parser() -> argparse.ArgumentParser:
         "--simulation",
         action="store_const",
         const=True,
-        help='Add "Simulation" to the experiment label (needs --collab)',
+        help='Add "Simulation" to the experiment label (with --collab/--experiment)',
     )
 
     plot_parser.add_argument(
-        "--label", help='Experiment label text, e.g. "Preliminary" (needs --collab)'
+        "--label",
+        help='Experiment label text, e.g. "Preliminary" (with --collab/--experiment)',
     )
 
     plot_parser.add_argument(
-        "--com", help="Centre-of-mass energy in TeV, e.g. 13.6 (needs --collab)"
+        "--com",
+        help="Centre-of-mass energy in TeV, e.g. 13.6 (with --collab/--experiment)",
     )
 
     plot_parser.add_argument(
-        "--lumi", type=float, help="Luminosity in fb^-1 (needs --collab)"
+        "--lumi",
+        type=float,
+        help="Luminosity in fb^-1 (with --collab/--experiment)",
+    )
+
+    plot_parser.add_argument(
+        "--experiment", help='Experiment name for the label, e.g. "Belle II"'
+    )
+
+    plot_parser.add_argument(
+        "--pull",
+        nargs="?",
+        const=True,
+        metavar="REFERENCE",
+        help="Add a pull panel, relative to a theory or result name, or a number "
+        "(default: the only theory)",
     )
 
     return parser
@@ -138,4 +155,7 @@ def _dispatch(args: argparse.Namespace) -> None:
             label=args.label,
             com=args.com,
             lumi=args.lumi,
+            experiment=args.experiment,
+            pull=True if args.pull is not None else None,
+            pull_reference=args.pull if isinstance(args.pull, str) else None,
         )

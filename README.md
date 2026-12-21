@@ -39,10 +39,45 @@ resultsCompare plot my_results.json --collab CMS --label Preliminary --com 13.6 
 resultsCompare plot my_results.json --collab ATLAS --simulation
 ```
 
+`--experiment "Belle II"` puts any name in the label, with or without `--collab`.
+
 `--collab` accepts `plothist` (style only), `CMS`, `ATLAS`, `LHCb`, `ALICE` and `DUNE`.
 "Simulation", the energy and the luminosity appear only if you ask for them.
 
 Run `resultsCompare plot --help` for the full list.
+
+## Pull panel
+
+```bash
+resultsCompare plot examples/example_results.json --pull -o pulls.png
+```
+
+![Pull panel](docs/example_pull.png)
+
+A pull is (result − reference) / uncertainty of the result, on the side facing the
+reference. `pull_reference_error` adds the reference's uncertainty in quadrature, which
+assumes the two are independent. Limits have no pull.
+
+## Python
+
+```python
+import matplotlib.pyplot as plt
+from resultsCompare import plot_comparison
+
+# A new figure. The source is a JSON file or a dict laid out like one,
+# and any "plot" setting can be passed as a keyword.
+result = plot_comparison("examples/example_results.json", pull=True, layout="below")
+result.figure.savefig("comparison.pdf", bbox_inches="tight")
+
+# Inside your own figure. Pass pull_ax as well if you want pulls.
+fig, (left, right) = plt.subplots(1, 2, figsize=(16, 6))
+plot_comparison("examples/example_results.json", ax=left)
+```
+
+With your own axes, their size is kept, and you get a warning if the text does not fit.
+`load_results` returns the validated data without drawing it. For a collaboration style
+throughout, including the frame and ticks, create and save the figure inside
+`plt.style.context(mplhep.style.CMS)`.
 
 ## JSON format
 
@@ -57,15 +92,39 @@ made up for demonstration. Unknown keys are rejected, so that typos don't pass u
 | `name` | yes | Label on the plot |
 | `order` | yes | Position, smallest at the top |
 | `value` | yes | Central value |
-| `uncertainties` | yes | `total` (required), `stat`, `syst` |
+| `uncertainties` | unless a limit | `total` (required) and any named sources |
+| `limit`, `cl` | no | `upper` or `lower`, with its confidence level in percent |
 | `group`, `subgroup` | no | Used for ordering, separators and `filter` |
 | `source` | no | DOI, arXiv number or other citation |
 | `is_published` | no | `false` draws an open marker |
 | `is_this_work` | no | `true` highlights the row |
+| `show_breakdown` | no | Overrides the `plot` setting for this result |
 | `style` | no | `color`, `marker` (matplotlib names) |
 
 An uncertainty is either a number, or `{"plus": 0.2, "minus": 0.1}` for an asymmetric one.
 Both are given as positive magnitudes.
+
+### Uncertainty breakdown
+
+Besides `total`, add whatever sources you like. They are listed in the order written:
+
+```json
+"uncertainties": {"total": 0.00031, "stat": 0.00020, "syst": 0.00021, "theory": 0.00011}
+```
+
+The sources are listed under the value and total when `show_breakdown` is on and there are at
+least two. It can be set for the whole plot or for single results. `total` is always what
+the error bar shows, and it is not checked against the sources. Ticks on the bar mark `stat`.
+
+### Limits
+
+For a limit, `value` is the limit itself and there are no `uncertainties`:
+
+```json
+{"name": "Experiment A", "order": 10, "value": 8e-8, "limit": "upper", "cl": 95}
+```
+
+The arrow points towards the allowed values. An unpublished limit has an open arrowhead.
 
 ### `theory` (optional)
 
@@ -86,11 +145,17 @@ Each entry needs `name`, `value` and `uncertainties.total`, and may have a `sour
 | `x_min`, `x_max` | from the data | Axis limits |
 | `group_order`, `subgroup_order` | `[]` | Names to place first, in this order |
 | `subgroup_separators` | `false` | Draw lines between subgroups |
+| `group_headings` | `false` | Write a heading above each group |
+| `groups` | `{}` | Per group: heading `label`, and default `color` and `marker` |
 | `precision` | from the uncertainty | Number of decimals |
-| `show_breakdown` | `false` | Show stat and syst, with ticks marking stat |
+| `show_breakdown` | `false` | Show the uncertainty sources |
 | `show_source` | `false` | Print each result's `source` |
 | `highlight_color` | `gold` | Color for "This Work"; `null` turns it off |
-| `simulation`, `label`, `com`, `lumi` | off | Experiment label, used with `--collab` |
+| `experiment` | the collaboration | Any experiment name for the label |
+| `simulation`, `label`, `com`, `lumi` | off | Details of the experiment label |
+| `pull` | `false` | Add a pull panel |
+| `pull_reference` | the only theory | A theory or result name, or a number |
+| `pull_reference_error` | `false` | Add the reference's uncertainty in quadrature |
 
 ### `metadata` (optional)
 
@@ -98,7 +163,7 @@ Each entry needs `name`, `value` and `uncertainties.total`, and may have a `sour
 
 ## Examples
 
-Both use [examples/example_results.json](examples/example_results.json).
+The first two use [examples/example_results.json](examples/example_results.json).
 
 Default layout:
 
@@ -116,6 +181,30 @@ resultsCompare plot examples/example_results.json --layout outside \
 ```
 
 ![Outside layout with CMS style](docs/example_cms.png)
+
+Any experiment name, here Belle II and FCC, using the same made-up values:
+
+```bash
+resultsCompare plot examples/example_results.json \
+    --experiment "Belle II" --simulation --com "10.58 GeV" -o belle2.png
+```
+
+![Belle II label](docs/example_belle2.png)
+
+```bash
+resultsCompare plot examples/example_results.json \
+    --experiment "FCC-ee" --simulation --com "91.2 GeV" -o fcc.png
+```
+
+![FCC label](docs/example_fcc.png)
+
+Upper limits, from [examples/example_limits.json](examples/example_limits.json):
+
+```bash
+resultsCompare plot examples/example_limits.json -o limits.png
+```
+
+![Upper limits](docs/example_limits.png)
 
 ## Development
 

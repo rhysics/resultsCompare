@@ -25,6 +25,14 @@ def test_new_filter_plot(monkeypatch, tmp_path):
     assert json.loads((tmp_path / "g.json").read_text()) == original
 
 
+def test_experiment_and_pull_options(monkeypatch, tmp_path, several, write_json):
+    path = write_json(several)
+    for i, pull in enumerate([["--pull"], ["--pull", "A"], ["--pull", "1.2"]]):
+        out = tmp_path / f"{i}.png"
+        run(monkeypatch, "plot", path, "--experiment", "FCC", *pull, "-o", str(out))
+        assert out.stat().st_size > 0
+
+
 @pytest.mark.parametrize("collab", list(COLLABORATIONS))
 @pytest.mark.parametrize("layout", LAYOUTS)
 def test_every_collaboration_and_layout(

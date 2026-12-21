@@ -1,7 +1,7 @@
 import json
 from typing import Optional
 
-from resultsComp.io.json_loader import load_results_json
+from resultsComp.io.json_loader import read_results_file
 
 
 def filter_results_json(
@@ -13,6 +13,8 @@ def filter_results_json(
     """
     Filter a results JSON by group and/or subgroup and write a new JSON file.
 
+    Everything other than the dropped results is written back unchanged.
+
     Args:
         input_file: Input JSON filename
         output_file: Output JSON filename
@@ -22,30 +24,22 @@ def filter_results_json(
     if group is None and subgroup is None:
         raise ValueError("At least one of 'group' or 'subgroup' must be specified.")
 
-    data = load_results_json(input_file)
+    data, _ = read_results_file(input_file)
 
-    filtered_results = []
-    for r in data["results"]:
-        if group is not None and r["group"] != group:
-            continue
-        if subgroup is not None and r["subgroup"] != subgroup:
-            continue
-        filtered_results.append(r)
+    filtered = [
+        r
+        for r in data["results"]
+        if (group is None or r.get("group") == group)
+        and (subgroup is None or r.get("subgroup") == subgroup)
+    ]
 
-    if not filtered_results:
+    if not filtered:
         raise ValueError(f"No results matched group={group!r}, subgroup={subgroup!r}")
 
-    output_data = {
-        "metadata": data.get("metadata", {}),
-        "plot": data.get("plot", {}),
-        "theory": data.get("theory", []),
-        "results": filtered_results,
-    }
-
-    with open(output_file, "w") as f:
-        json.dump(output_data, f, indent=2)
+    with open(output_file, "w", encoding="utf-8") as f:
+        json.dump({**data, "results": filtered}, f, indent=2, ensure_ascii=False)
 
     print(
-        f"Wrote {len(filtered_results)} results to '{output_file}' "
+        f"Wrote {len(filtered)} results to '{output_file}' "
         f"(group={group}, subgroup={subgroup})"
     )

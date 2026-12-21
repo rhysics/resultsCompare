@@ -1,14 +1,18 @@
 import argparse
-import sys
 import os
+import sys
 
-from resultsComp.io.json_writer import write_empty_results_file
-from resultsComp.io.json_loader import load_results_json
-from resultsComp.plotting.vertical import plot_vertical_comparison
 from resultsComp.io.json_filter import filter_results_json
+from resultsComp.io.json_loader import load_results_json
+from resultsComp.io.json_writer import write_empty_results_file
+from resultsComp.plotting.vertical import (
+    COLLABORATIONS,
+    LAYOUTS,
+    plot_vertical_comparison,
+)
 
 
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="resultsComp",
         description="Create vertical comparison plots for experimental results",
@@ -60,29 +64,54 @@ def main() -> None:
     plot_parser.add_argument(
         "--collaboration",
         "--collab",
-        choices=["plothist", "CMS", "ATLAS", "LHCb", "ALICE", "DUNE"],
+        choices=list(COLLABORATIONS),
         help="Apply mplhep collaboration style",
     )
 
     plot_parser.add_argument(
-        "--layout",
-        choices=["right", "below", "outside", "outside_below"],
-        help="Override layout mode from JSON",
+        "--layout", choices=LAYOUTS, help="Override layout mode from JSON"
     )
 
     plot_parser.add_argument("--xmin", type=float, help="Override x-axis minimum")
 
     plot_parser.add_argument("--xmax", type=float, help="Override x-axis maximum")
 
-    args = parser.parse_args()
+    plot_parser.add_argument(
+        "--simulation",
+        action="store_const",
+        const=True,
+        help='Add "Simulation" to the experiment label (needs --collab)',
+    )
 
-    # --------------------------------------------------
-    # Dispatch
-    # --------------------------------------------------
+    plot_parser.add_argument(
+        "--label", help='Experiment label text, e.g. "Preliminary" (needs --collab)'
+    )
+
+    plot_parser.add_argument(
+        "--com", help="Centre-of-mass energy in TeV, e.g. 13.6 (needs --collab)"
+    )
+
+    plot_parser.add_argument(
+        "--lumi", type=float, help="Luminosity in fb^-1 (needs --collab)"
+    )
+
+    return parser
+
+
+def main() -> None:
+    args = build_parser().parse_args()
+
+    try:
+        _dispatch(args)
+    except (ValueError, OSError) as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
+
+
+def _dispatch(args: argparse.Namespace) -> None:
     if args.command == "new_results":
         if os.path.exists(args.json_file):
-            print(f"Error: {args.json_file} already exists.")
-            sys.exit(1)
+            raise ValueError(f"{args.json_file} already exists.")
 
         write_empty_results_file(args.json_file)
         print(f"Template results file written to: {args.json_file}")
@@ -105,8 +134,8 @@ def main() -> None:
             layout=args.layout,
             x_min=args.xmin,
             x_max=args.xmax,
+            simulation=args.simulation,
+            label=args.label,
+            com=args.com,
+            lumi=args.lumi,
         )
-
-    else:
-        parser.print_help()
-        sys.exit(1)

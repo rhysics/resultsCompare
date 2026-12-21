@@ -1,0 +1,70 @@
+# Changelog
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+## [0.4.0] - 2026-12-21
+
+### Added
+
+- `plot` options `--simulation`, `--label`, `--com` and `--lumi`, with matching `plot` settings.
+- `plot` settings `subgroup_separators`, `precision`, `show_breakdown`, `show_source` and
+  `highlight_color`.
+- Automatic x-axis limits when `x_min` or `x_max` is not given.
+- Hatched and dotted theory bands, and theory labels at the top or inside the plot.
+- A warning when a result falls outside the x-axis range.
+- Tests, a GitHub Actions workflow, an example results file and example plots.
+
+### Changed
+
+- "Simulation" no longer appears in experiment labels unless requested. The energy and
+  luminosity are also shown only when given.
+- The number of decimals follows the uncertainty instead of always being five.
+- `group_order`, `subgroup_order`, `units` and `is_this_work` now affect the plot.
+- **Breaking:** the Python module is now `resultsCompare` instead of `resultsComp`, matching
+  the package and repository. The command is also `resultsCompare`, and `resultsComp` still
+  works as an alias. Reinstall the package after upgrading.
+- **Breaking:** unknown keys, negative uncertainties and invalid styles or plot settings are
+  now rejected.
+- Errors are reported as a one-line `Error:` message (or a validation summary) instead of a
+  traceback.
+- `pydantic` is now a required dependency, and the `schema` extra has been removed.
+- `mplhep` 1.1 or later is required.
+
+### Fixed
+
+- Every command failed on Python 3.9.
+- A fresh install failed because `pydantic` was missing.
+- Plotting a new template failed with `KeyError: 'x_min'`.
+- `filter` wrote files that could not be loaded again. Files written by earlier versions
+  need to be regenerated from the original data.
+- `--collab LHCb`, `plothist` and `DUNE` crashed.
+- A `style` with only some keys set could crash or draw an opaque theory band.
+
+## [0.3.0] - 2026-01-27
+
+### Added
+
+- `plot` command.
+- `filter` command to select results by group or subgroup.
+
+## [0.2.1] - 2026-01-27
+
+### Added
+
+- Option to override the layout set in the JSON file.
+
+## [0.2.0] - 2026-01-27
+
+### Added
+
+- `new_results` command to create a template file.
+- JSON loading and validation.
+- Vertical comparison plots.
+
+## [0.1.0] - 2026-01-26
+
+### Added
+
+- Initial package metadata and README.

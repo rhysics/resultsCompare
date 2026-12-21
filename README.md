@@ -1,4 +1,4 @@
-# resultsComp
+# resultsCompare
 
 [![CI](https://github.com/rhysics/resultsCompare/actions/workflows/ci.yml/badge.svg)](https://github.com/rhysics/resultsCompare/actions/workflows/ci.yml)
 [![Python Version](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://www.python.org/downloads/)
@@ -16,33 +16,33 @@ cd resultsCompare
 pip install .
 ```
 
-The repository is `resultsCompare`; the command and the Python module are `resultsComp`.
+The command is `resultsCompare`; `resultsComp` also works as a shorter alias.
 
 ## Quick start
 
 ```bash
 # 1. Create a template, then fill in your results
-resultsComp new_results --json_file my_results.json
+resultsCompare new_results --json_file my_results.json
 
 # 2. Plot them
-resultsComp plot my_results.json -o comparison.pdf
+resultsCompare plot my_results.json -o comparison.pdf
 
 # 3. Optionally, keep only one group or subgroup
-resultsComp filter my_results.json --group "Example group" -o subset.json
+resultsCompare filter my_results.json --group "Example group" -o subset.json
 ```
 
 ## Plot options
 
 ```bash
-resultsComp plot my_results.json --layout outside --xmin 0.229 --xmax 0.234
-resultsComp plot my_results.json --collab CMS --label Preliminary --com 13.6 --lumi 138
-resultsComp plot my_results.json --collab ATLAS --simulation
+resultsCompare plot my_results.json --layout outside --xmin 0.229 --xmax 0.234
+resultsCompare plot my_results.json --collab CMS --label Preliminary --com 13.6 --lumi 138
+resultsCompare plot my_results.json --collab ATLAS --simulation
 ```
 
 `--collab` accepts `plothist` (style only), `CMS`, `ATLAS`, `LHCb`, `ALICE` and `DUNE`.
 "Simulation", the energy and the luminosity appear only if you ask for them.
 
-Run `resultsComp plot --help` for the full list.
+Run `resultsCompare plot --help` for the full list.
 
 ## JSON format
 
@@ -103,7 +103,7 @@ Both use [examples/example_results.json](examples/example_results.json).
 Default layout:
 
 ```bash
-resultsComp plot examples/example_results.json -o comparison.png
+resultsCompare plot examples/example_results.json -o comparison.png
 ```
 
 ![Default layout](docs/example_right.png)
@@ -111,7 +111,7 @@ resultsComp plot examples/example_results.json -o comparison.png
 Outside layout with a collaboration style:
 
 ```bash
-resultsComp plot examples/example_results.json --layout outside \
+resultsCompare plot examples/example_results.json --layout outside \
     --collab CMS --label Preliminary --com 13 -o comparison.png
 ```
 

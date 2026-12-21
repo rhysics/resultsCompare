@@ -17,7 +17,8 @@ authors = [
 dependencies = [
   "numpy",
   "matplotlib",
-  "mplhep",
+  "mplhep>=1.1",
+  "pydantic>=2.0",
 ]
 
 classifiers = [
@@ -35,9 +36,20 @@ dev = [
   "ruff",
   "mypy",
 ]
-schema = [
-  "pydantic>=2.0"
-]
 
 [project.scripts]
 resultsComp = "resultsComp.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py39"
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+
+[tool.mypy]
+files = ["src"]
+ignore_missing_imports = true

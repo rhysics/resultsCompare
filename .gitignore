@@ -1,5 +1,6 @@
 # testing 
 *.json
+!examples/*.json
 test_plot.pdf
 
 # Byte-compiled / optimized / DLL files

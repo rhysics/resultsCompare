@@ -1,6 +1,7 @@
 import math
+import os
 import warnings
-from typing import Any, Dict, List, NamedTuple, Optional, Tuple, Union
+from typing import Any, Dict, List, NamedTuple, Optional, Sequence, Tuple, Union
 
 import matplotlib.pyplot as plt
 import mplhep as hep
@@ -9,6 +10,8 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import AutoMinorLocator, MaxNLocator
 from matplotlib.transforms import blended_transform_factory
+
+from resultsCompare.plotting.colorblind import colorblind_safe
 
 LAYOUTS = ("right", "below", "outside", "outside_below")
 
@@ -345,22 +348,42 @@ def _legend_handle(t: dict, color: str):
     return Patch(color=color, alpha=style.get("alpha", 0.3), lw=0)
 
 
-def _draw_theory_legend(
-    ax, theory: list, colors: list, cfg: dict, scale: float, ncol: int
-):
+def _unpublished_handle(results: list, s: float):
+    """A key like the open markers, or open arrowheads, on the plot."""
+    hidden = [r for r in results if not r.get("is_published", True)]
+    measured = [r for r in hidden if not r.get("limit")]
+    if measured:
+        marker = measured[0].get("style", {}).get("marker", "o")
+    else:
+        marker = "<" if hidden[0]["limit"] == "upper" else ">"
+    return Line2D(
+        [],
+        [],
+        ls="none",
+        marker=marker,
+        color="black",
+        fillstyle="none",
+        markersize=7 * s,
+    )
+
+
+def _theory_entries(theory: list, colors: list, cfg: dict) -> Tuple[list, list]:
     labels = []
     for t in theory:
         value, _ = format_value(
             t["value"], t["err_minus"], t["err_plus"], cfg.get("precision")
         )
         labels.append(f"{t['name']}: {value}")
+    return [_legend_handle(t, c) for t, c in zip(theory, colors)], labels
 
+
+def _draw_legend(ax, handles: list, labels: list, scale: float, ncol: int):
     # Just below the x-axis label, which is only placed once the figure is drawn
     ax.figure.canvas.draw()
     bottom = ax.xaxis.label.get_window_extent().y0
     y = ax.transAxes.inverted().transform((0, bottom))[1]
     return ax.legend(
-        [_legend_handle(t, c) for t, c in zip(theory, colors)],
+        handles,
         labels,
         loc="upper center",
         bbox_to_anchor=(0.5, y - 0.02),
@@ -506,7 +529,7 @@ def _raise_clear_of(ax, label, obstacles: list) -> None:
 # --------------------------------------------------
 def plot_vertical_comparison(
     data: dict,
-    output: str,
+    output: Union[str, Sequence[str]],
     collaboration: Optional[str] = None,
     layout: Optional[str] = None,
     x_min: Optional[float] = None,
@@ -521,9 +544,11 @@ def plot_vertical_comparison(
     width: Union[float, str, None] = None,
     font_size: Optional[float] = None,
     log_x: Optional[bool] = None,
+    colorblind: Optional[bool] = None,
 ) -> None:
     """
-    Plot the results in `data` (as returned by load_results_json) to `output`.
+    Plot the results in `data` (as returned by load_results_json) to `output`,
+    a file name or several of them.
 
     Arguments left as None fall back to the "plot" block of the data.
     """
@@ -542,18 +567,20 @@ def plot_vertical_comparison(
         "width": width,
         "font_size": font_size,
         "log_x": log_x,
+        "colorblind": colorblind,
     }
     cfg.update({k: v for k, v in overrides.items() if v is not None})
+    outputs = [output] if isinstance(output, (str, os.PathLike)) else list(output)
 
     # rc_context stops the collaboration style leaking into later plots
     with plt.rc_context():
         fig = render(data, cfg, collaboration).figure
         try:
-            fig.savefig(output, bbox_inches="tight")
+            for path in outputs:
+                fig.savefig(path, bbox_inches="tight")
+                print(f"Vertical comparison plot saved to: {path}")
         finally:
             plt.close(fig)
-
-    print(f"Vertical comparison plot saved to: {output}")
 
 
 class PlotResult(NamedTuple):
@@ -590,6 +617,8 @@ def render(
 
     if collaboration:
         hep.style.use(collaboration)
+    if cfg.get("colorblind"):
+        data, cfg = colorblind_safe(data, cfg)
     fig = _draw(data, cfg, layout, collaboration, ax, pull_ax)
 
     if ax is None:
@@ -895,11 +924,22 @@ def _draw(
         _raise_clear_of(ax, text, obstacles)
         obstacles.append(text)
 
+    # --------------------------------------------------
+    # Legend: theory bands, if wanted, and the meaning of open markers
+    # --------------------------------------------------
+    handles: list = []
+    labels: list = []
     if legend:
-        ncol = min(2, len(theory))
-        artist = _draw_theory_legend(ax, theory, colors, cfg, s, ncol)
+        handles, labels = _theory_entries(theory, colors, cfg)
+    note = cfg.get("unpublished_label", "Not published")
+    if note and not all(r.get("is_published", True) for r in results):
+        handles.append(_unpublished_handle(results, s))
+        labels.append(note)
+    if handles:
+        ncol = min(2, len(handles))
+        artist = _draw_legend(ax, handles, labels, s, ncol)
         if width and artist.get_window_extent().width > width * fig.dpi:
-            _draw_theory_legend(ax, theory, colors, cfg, s, 1)
+            _draw_legend(ax, handles, labels, s, 1)
 
     # --------------------------------------------------
     # Pull panel

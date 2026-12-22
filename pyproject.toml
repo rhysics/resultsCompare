@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "resultsCompare"
-version = "0.4.0"
+version = "0.5.0"
 description = "Pretty vertical comparison plots for experimental results"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -38,6 +38,10 @@ dev = [
   "mypy",
   "types-PyYAML",
 ]
+
+[tool.setuptools.package-data]
+# Tells type checkers to use the package's type hints
+resultsCompare = ["py.typed"]
 
 [project.scripts]
 resultsCompare = "resultsCompare.cli:main"

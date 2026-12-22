@@ -4,10 +4,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
 ### Added
 
 - Figure size and fonts: `width` (`--width`), `font_size` (`--font-size`) and `row_height`.
 - Logarithmic x-axis, with `log_x` or `--logx`.
+- `colorblind` setting and `--colorblind`.
+- A key under the plot explaining the open markers of unpublished results, on by
+  default. `unpublished_label` changes or removes it.
+- `resultsCompare --version`.
+- A `py.typed` marker, so type checkers use the package's type hints.
+- `table` command and `make_table`, for LaTeX and Markdown tables.
+- `check` command, warning about likely mistakes in a results file.
+- `plot -o` can be repeated to save several formats.
+- CSV input, with `--observable` and `--units` to name the x-axis.
 - YAML files, for input, `new_results` and `filter`. `pyyaml` is a new dependency.
 - Upper and lower limits, using the `limit` and `cl` keys.
 - Any named uncertainty source next to `total`, and a per-result `show_breakdown`.

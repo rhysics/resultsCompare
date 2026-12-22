@@ -24,7 +24,7 @@ def _normalize_error(err) -> Optional[Dict[str, float]]:
 
 def read_results_file(path: str) -> Tuple[Dict[str, Any], ResultsFile]:
     """
-    Read and validate a results file, JSON or YAML.
+    Read and validate a results file: JSON, YAML or CSV.
 
     Returns both the file contents as written and the validated model.
     """
@@ -148,6 +148,7 @@ def load_results(
     for t in data.theory or []:
         err = _normalize_error(t.uncertainties.total)
         assert err is not None
+        parts = t.uncertainties.sources.items()
 
         norm_theory.append(
             {
@@ -155,6 +156,7 @@ def load_results(
                 "value": t.value,
                 "err_plus": err["plus"],
                 "err_minus": err["minus"],
+                "sources": {name: _normalize_error(part) for name, part in parts},
                 "source": t.source,
                 "style": t.style.model_dump(exclude_none=True) if t.style else {},
             }

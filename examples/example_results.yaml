@@ -1,0 +1,58 @@
+# Illustrative values for demonstrating the package. Not real measurements.
+# The same plot as example_results.json.
+metadata:
+  # Single quotes keep the LaTeX backslashes as they are.
+  observable: '$\sin^2\theta^{\ell}_{\mathrm{eff}}$'
+
+plot:
+  layout: right
+  group_order: [Lepton colliders, Hadron colliders]
+  group_headings: true
+  groups:
+    Lepton colliders: {color: "tab:blue", marker: s}
+    Hadron colliders: {color: black}
+
+results:
+  - name: Experiment A
+    order: 10
+    value: 0.23153
+    uncertainties: {total: 0.00016}
+    group: Lepton colliders
+
+  - name: Experiment B
+    order: 20
+    value: 0.23148
+    uncertainties: {total: 0.00033, stat: 0.00027, syst: 0.00019}
+    group: Hadron colliders
+    source: Example reference 1
+
+  - name: Experiment C
+    order: 30
+    value: 0.2308
+    uncertainties: {total: 0.0012, stat: 0.0009, syst: 0.0008}
+    group: Hadron colliders
+    source: Example reference 2
+
+  # Asymmetric uncertainty
+  - name: Experiment D
+    order: 40
+    value: 0.23142
+    uncertainties:
+      total: {plus: 0.0009, minus: 0.00075}
+    group: Hadron colliders
+    source: Example reference 3
+
+  - name: This Work
+    order: 50
+    value: 0.23157
+    uncertainties: {total: 0.00031, stat: 0.0002, syst: 0.00021, theory: 0.00011}
+    group: Hadron colliders
+    is_this_work: true
+    is_published: false
+    style: {color: "tab:red"}
+
+theory:
+  - name: Prediction
+    value: 0.23155
+    uncertainties: {total: 4.0e-05}
+    style: {color: green, label_position: top}

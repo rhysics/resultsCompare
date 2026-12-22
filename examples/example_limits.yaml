@@ -1,0 +1,26 @@
+# Illustrative values for demonstrating the package. Not real measurements.
+metadata:
+  observable: '$\mathcal{B}(X \to \mu\mu)$'
+
+plot:
+  log_x: true
+  layout: outside
+  group_headings: true
+
+results:
+  - {name: Early search, order: 10, value: 4e-6, limit: upper, cl: 95, group: Previous searches}
+  - {name: Experiment A, order: 20, value: 8e-8, limit: upper, cl: 95, group: Previous searches}
+  - {name: Experiment B, order: 30, value: 5.4e-8, limit: upper, cl: 95, group: Previous searches}
+  - name: This Work
+    order: 40
+    value: 3.3e-9
+    limit: upper
+    cl: 95
+    group: This analysis
+    is_this_work: true
+
+theory:
+  - name: Prediction
+    value: 1.0e-9
+    uncertainties: {total: 1.5e-10}
+    style: {color: green}

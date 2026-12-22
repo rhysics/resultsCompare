@@ -188,6 +188,10 @@ class PlotConfig(StrictModel):
 
     # Identify theory bands in a legend under the plot instead of labelling them
     theory_legend: bool = False
+    # Swap common color names for ones distinct with color vision deficiency
+    colorblind: bool = False
+    # Text of the key explaining open markers; "" leaves the key out
+    unpublished_label: str = "Not published"
 
     # Panel showing each result's distance from a reference, in standard deviations
     pull: bool = False

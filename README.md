@@ -46,6 +46,49 @@ resultsCompare plot my_results.json --collab ATLAS --simulation
 
 Run `resultsCompare plot --help` for the full list.
 
+## Tables
+
+```bash
+resultsCompare table examples/example_results.json              # print LaTeX
+resultsCompare table examples/example_results.json -o table.tex -o table.md
+```
+
+The table holds the same entries in the same order and rounding as the plot, with a
+column for each uncertainty source (`--no-breakdown` leaves them out) and for the
+references. The LaTeX needs `\usepackage{booktabs}`. Unpublished results are marked
+with an asterisk. From Python, use `make_table(source, format="markdown")`.
+
+## Checking a file
+
+```bash
+resultsCompare check my_results.yaml
+```
+
+This validates the file without plotting and warns about likely mistakes: a `total`
+that differs by more than 5% from its sources added in quadrature (ignore this one if
+your sources are correlated), a zero total, a repeated name, or a group in the settings
+that no result has.
+
+## CSV input
+
+A spreadsheet saved as CSV can be used wherever an input file is expected, as in
+[examples/example_results.csv](examples/example_results.csv):
+
+```bash
+resultsCompare plot examples/example_results.csv --observable "Mixing angle" \
+    -o comparison.pdf -o comparison.png
+```
+
+- One row per result, with a header row. `name` and `value` are needed, and `total`
+  unless the row is a limit (`limit`, `cl`).
+- Other recognised columns: `order`, `group`, `subgroup`, `source`, `is_this_work`,
+  `is_published`, `show_breakdown`, `color` and `marker`. Without `order`, rows appear
+  in the order written.
+- **Any other column is an uncertainty source**, such as `stat` or `syst`. For
+  asymmetric errors use `stat_plus` and `stat_minus`.
+- CSV holds results only. For theory bands or plot settings, use JSON or YAML.
+  `--observable` and `--units` name the x-axis.
+
 ## YAML and logarithmic axes
 
 ```bash
@@ -72,6 +115,20 @@ resultsCompare plot examples/example_results.json --width 6 --font-size 9 -o cus
 `double` (7 in, 10 pt). `--font-size` sets the size of names and values, and everything
 else scales with it. If the text does not fit, you get a warning. The `below` layout needs
 less width, and is the one to use for a single column with a pull panel.
+
+## Colorblind-friendly colors and unpublished results
+
+```bash
+resultsCompare plot examples/example_results.json --colorblind -o comparison.png
+```
+
+`--colorblind` (or `"colorblind": true`) swaps color names such as `red`, `green` or
+`tab:blue` for their counterparts in the Okabe-Ito palette, which stay distinct with
+color vision deficiency. Hex colors are kept as written. Several theory bands that set
+no `band` style also get different patterns.
+
+Results with `is_published: false` are drawn open, and a key under the plot says so.
+Change its text with `unpublished_label`, or set it to `""` to leave the key out.
 
 ## Several theory predictions
 
@@ -201,6 +258,8 @@ Each entry needs `name`, `value` and `uncertainties.total`, and may have a `sour
 | `row_height` | from the text | Height of a row in inches |
 | `log_x` | `false` | Logarithmic x-axis |
 | `theory_legend` | `false` | List theory bands in a legend instead of labelling them |
+| `colorblind` | `false` | Use colorblind-friendly colors |
+| `unpublished_label` | `Not published` | Key for open markers; `""` leaves it out |
 | `pull` | `false` | Add a pull panel |
 | `pull_reference` | the only theory | A theory or result name, or a number |
 | `pull_reference_error` | `false` | Add the reference's uncertainty in quadrature |

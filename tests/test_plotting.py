@@ -203,7 +203,7 @@ def test_crowded_theory_labels_do_not_overlap(several, draw, position):
 
 def test_theory_legend_replaces_labels(several, draw):
     add_theories(several, 3)
-    ax = draw(theory_legend=True).axes[0]
+    ax = draw(theory_legend=True, unpublished_label="").axes[0]
     labels = [t.get_text() for t in ax.get_legend().get_texts()]
 
     assert [label.split(":")[0] for label in labels] == ["T0", "T1", "T2"]
